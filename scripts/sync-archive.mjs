@@ -17,7 +17,7 @@ function inferDomain(repo) {
   const topics = repo.repositoryTopics.nodes.map((n) => n.topic.name.toLowerCase());
   if (topics.some((t) => ['tinyml', 'esp32', 'sdn', 'edge-ai'].includes(t))) return 'Edge AI';
   if (topics.some((t) => ['threejs', 'webgl', 'shader', 'game'].includes(t))) return 'WebGL';
-  if (topics.some((t) => ['ai', 'ml', 'cv', 'pytorch', 'yolo'].includes(t))) return 'AI/ML';
+  if (topics.some((t) => ['ai', 'ml', 'computer-vision', 'pytorch', 'yolo', 'machine-learning', 'dpo', 'preference-optimization', 'vlm'].includes(t))) return 'AI/ML';
   if (topics.some((t) => ['c', 'cpp', 'compiler', 'systems'].includes(t))) return 'Systems';
   return 'Web';
 }

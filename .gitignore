@@ -4,6 +4,7 @@
 
 
 # Logs
+boundaries.md
 logs
 *.log
 npm-debug.log*

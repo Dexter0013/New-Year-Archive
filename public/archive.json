@@ -15,5 +15,165 @@
       "ESP32",
       "Ryu"
     ]
+  },
+  {
+    "id": "R_kgDOTqQv2g",
+    "title": "WebGL Interactable Websites",
+    "year": 2026,
+    "domain": "WebGL",
+    "accentColor": "#f59e0b",
+    "summary": "Collection of interactable website powered by three.js",
+    "url": "https://interactive-keep.vercel.app/",
+    "repo": "https://github.com/Dexter0013/WebGL-Interactable-Websites",
+    "stars": 3,
+    "tags": [
+      "JavaScript",
+      "archive",
+      "threejs"
+    ]
+  },
+  {
+    "id": "R_kgDOVviXdw",
+    "title": "Library Management System",
+    "year": 2026,
+    "domain": "Web",
+    "accentColor": "#38bdf8",
+    "summary": "A modern Laravel 12 web application for managing library operations: cataloguing books, managing categories and members, and tracking loans with due dates and returns.",
+    "url": "https://library-management-system-zz9u.onrender.com/login",
+    "repo": "https://github.com/Dexter0013/Library-Management-System",
+    "stars": 0,
+    "tags": [
+      "PHP",
+      "archive",
+      "blade",
+      "laravel",
+      "php"
+    ]
+  },
+  {
+    "id": "R_kgDOU8DzrQ",
+    "title": "Tiny ML Case Study",
+    "year": 2026,
+    "domain": "Edge AI",
+    "accentColor": "#22d3ee",
+    "summary": "Case study on different Tiny ML(256 K.B to 512 K.B) model that can run on Microcontrollers",
+    "url": "https://dexter0013.github.io/Tiny-ML-Case-Study/",
+    "repo": "https://github.com/Dexter0013/Tiny-ML-Case-Study",
+    "stars": 0,
+    "tags": [
+      "HTML",
+      "archive",
+      "esp32",
+      "machine-learning",
+      "raspberry-pi-pico"
+    ]
+  },
+  {
+    "id": "R_kgDOUKfwYw",
+    "title": "Artrix",
+    "year": 2026,
+    "domain": "AI/ML",
+    "accentColor": "#a855f7",
+    "summary": "Personalised Ai assistant that uses the API Key provided by you to search info or browse the internet",
+    "url": "https://dexter0013.github.io/Artrix/",
+    "repo": "https://github.com/Dexter0013/Artrix",
+    "stars": 1,
+    "tags": [
+      "JavaScript",
+      "ambient",
+      "archive",
+      "assistant",
+      "machine-learning"
+    ]
+  },
+  {
+    "id": "R_kgDOT-gm5w",
+    "title": "CastingThreejs",
+    "year": 2026,
+    "domain": "WebGL",
+    "accentColor": "#f59e0b",
+    "summary": "Arcane Mage: A real-time skillshot VFX sandbox and tactical combat playground built with Three.js, Vite and hand-written GLSL.",
+    "url": "https://castingthreejs.web.app/",
+    "repo": "https://github.com/Dexter0013/CastingThreejs",
+    "stars": 1,
+    "tags": [
+      "JavaScript",
+      "archive",
+      "casting",
+      "progression-system",
+      "sandbox"
+    ]
+  },
+  {
+    "id": "R_kgDOTefMOQ",
+    "title": "Direct Preference Optimization Case Studies",
+    "year": 2026,
+    "domain": "AI/ML",
+    "accentColor": "#a855f7",
+    "summary": "Case Studies on how to apply DPO in different scenarios",
+    "url": "https://github.com/Dexter0013/Direct-Preference-Optimization-Case-Studies",
+    "repo": "https://github.com/Dexter0013/Direct-Preference-Optimization-Case-Studies",
+    "stars": 6,
+    "tags": [
+      "Jupyter Notebook",
+      "computer-vision",
+      "deep-learning",
+      "machine-learning",
+      "object-detection"
+    ]
+  },
+  {
+    "id": "R_kgDOTVgNSg",
+    "title": "git football",
+    "year": 2026,
+    "domain": "Web",
+    "accentColor": "#38bdf8",
+    "summary": "Your GitHub stats, turned into a World-Cup-style player card ",
+    "url": "https://gitfootball2026.vercel.app/",
+    "repo": "https://github.com/Dexter0013/git-football",
+    "stars": 3,
+    "tags": [
+      "TypeScript",
+      "fifa-26",
+      "github-statistics",
+      "github-stats",
+      "github-stats-api"
+    ]
+  },
+  {
+    "id": "R_kgDOR6SgPQ",
+    "title": "Arcane Builder Copy",
+    "year": 2026,
+    "domain": "WebGL",
+    "accentColor": "#f59e0b",
+    "summary": "A Copy the original Game project I'm currently working on, you can fork and contribute to this repo, but make sure to add the LICENCE and Copyright properly and document any changes made to the source code",
+    "url": "https://arcanexoxobuilder.vercel.app/",
+    "repo": "https://github.com/Dexter0013/Arcane-Builder_Copy",
+    "stars": 5,
+    "tags": [
+      "JavaScript",
+      "archive",
+      "machine-learning",
+      "progression-system",
+      "terrain"
+    ]
+  },
+  {
+    "id": "R_kgDOPSmtnw",
+    "title": "ewaste fastapi",
+    "year": 2026,
+    "domain": "AI/ML",
+    "accentColor": "#a855f7",
+    "summary": "A FastAPI-based web application for detecting and classifying electronic waste (e-waste) using a YOLO deep learning model. Users can upload images of electronic devices, and the app will identify and highlight items",
+    "url": "https://ewaste-fastapi-mre8zdpysgevmnnvhregdu.streamlit.app/",
+    "repo": "https://github.com/Dexter0013/ewaste-fastapi",
+    "stars": 7,
+    "tags": [
+      "CSS",
+      "archive",
+      "computer-vision",
+      "detection",
+      "ewastemanagement"
+    ]
   }
 ]
