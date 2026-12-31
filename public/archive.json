@@ -1,0 +1,19 @@
+[
+  {
+    "id": "manual-tinyml-sdn",
+    "title": "TinyML DDoS Detection in SDN",
+    "year": 2026,
+    "domain": "Edge AI",
+    "accentColor": "#22d3ee",
+    "summary": "Four-tier SDN architecture using emlearn C decision trees on ESP32/Raspberry Pi with Ryu OpenFlow 1.3 mitigation.",
+    "url": "",
+    "repo": "https://github.com/Dexter0013",
+    "tags": [
+      "TinyML",
+      "SDN",
+      "emlearn",
+      "ESP32",
+      "Ryu"
+    ]
+  }
+]
