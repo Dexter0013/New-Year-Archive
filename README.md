@@ -1,51 +1,62 @@
 # New-Year-Archive
 
-A mobile-first exhibition wall portfolio built with **Vite**, **React**, **TypeScript**, **OGL**, **Lenis**, and **Tailwind CSS v4**. It automatically curates project entries from GitHub repositories (merged with manual entries) and pairs each project plate with scroll-reactive WebGL lighting.
+A mobile-first exhibition wall portfolio built with **Vite**, **React**, **TypeScript**, **OGL**, **Lenis**, **Tailwind CSS v4**, and **Lucide Icons**. It automatically curates project entries from GitHub repositories (merged with manual entries) and presents **one liquid-glass card per page** over bespoke, scroll-reactive procedural WebGL brushstroke paintings.
 
 ## Tech Stack
 
 - **Framework:** React 19 + TypeScript + Vite 8
-- **Styling:** Tailwind CSS v4 (`@tailwindcss/vite`)
-- **WebGL / Shaders:** OGL
-- **Smooth Scrolling:** Lenis
+- **Styling:** Tailwind CSS v4 (`@tailwindcss/vite`) + custom liquid-glass optical refraction CSS
+- **WebGL / Shaders:** OGL (GLSL 100, WebGL1 & WebGL2 compatible)
+- **Icons:** `lucide-react`
+- **Scroll:** Native instant scroll + Lenis velocity tracking (`smoothWheel: false`) + CSS `scroll-snap-type: y proximity`
 - **Linting:** Oxlint
 - **Automation:** Node.js sync script + GitHub Actions
 
-## What's Implemented So Far
+## What's Implemented
 
-### Exhibition Wall UI (`src/App.tsx`)
-- Fetches `${import.meta.env.BASE_URL}archive.json` so subpath deployments (such as GitHub Pages) work cleanly.
-- Tracks the active project plate via a `requestAnimationFrame`-throttled `scroll`/`resize` listener that picks the single plate whose vertical center is closest to `40%` of the viewport height (clamping to the first/last plate at the scroll edges) and pushes accent/focus updates to the WebGL stage only when the winning plate changes.
-- Applies display title overrides for cleaner plate headers (`Arcane Builder Copy` → `Arcane Builder`, `ewaste fastapi` → `E-Waste Detection API`).
-- Drives active per-plate left accent borders via the `--plate-accent` CSS custom property.
-- Caps visible tags to the first 4 on narrow viewports (`hidden sm:inline-flex` beyond index 3).
-- Renders a sticky mobile header (`sticky top-0 z-20 sm:hidden`) showing the active domain and a `tabular-nums` index counter (`01 / 10`).
-- Includes basic fetch error handling.
+### Exhibition Wall UI (`src/App.tsx` & `src/index.css`)
+- **One card per page:** Each entry renders inside its own `min-h-[145svh]` `<section>` with a `sticky` centered card (`max-w-3xl`, `min-h-[310px] sm:min-h-[360px]`), giving every WebGL transition full scroll runway.
+- **Liquid-glass light-bending cards:**
+  - Optical backdrop distortion using an SVG `#liquid-glass-refract` filter (`feTurbulence` → `feGaussianBlur` → `feDisplacementMap`) on Chromium browsers, with a clean `blur(10px) saturate(148%)` fallback on Safari/Firefox.
+  - Masked prismatic rim light, internal pointer-tracking caustic glow, diagonal glass glint, and subtle 3D optical tilt — strictly gated behind `@media (hover: hover) and (pointer: fine)` with zero React re-renders per pointer move.
+  - Per-plate accent styling driven by `--plate-accent` (top prismatic hairline, index badge, glowing active border, and action pill).
+- **Unified header:** Same minimal top bar on small and large screens (`Archive Wall` on the left, `01 / 10` `tabular-nums` counter on the right).
+- **Data & accessibility:**
+  - Fetches `${import.meta.env.BASE_URL}archive.json` so subpath deployments (e.g., GitHub Pages) work cleanly.
+  - Title overrides for cleaner headers (`Arcane Builder Copy` → `Arcane Builder`, `ewaste fastapi` → `E-Waste Detection API`).
+  - Tags capped to 4 on narrow viewports (`hidden sm:inline-flex` beyond index 3).
+  - Star count badge, `Live Demo` (`ArrowUpRight`), and `Source` (`Code2`) action pills with ≥ `44px` touch targets.
+  - Respects `prefers-reduced-motion: reduce`.
 
-### Reactive WebGL Stage (`src/lib/stage.ts`)
-- Fullscreen OGL shader driven by 6 uniforms: `uTime`, `uResolution`, `uAccent`, `uScroll`, `uVelocity`, and `uFocusY`.
-- Two atmospheric light pools tinted directly by `uAccent` (no channel skew so warm accents match plate borders): a primary pool tracking the active plate's vertical center and a secondary pool drifting opposite to scroll progress.
-- `setFocus()` accepts an optional `velocity` (`number | undefined`) so active-plate updates never overwrite Lenis's live scroll velocity.
-- Clamped velocity warp (`clamp(uVelocity * 0.012, -0.14, 0.14)`) so fast flicks bend the pools without washing out text contrast.
-- Exponential temporal smoothing using frame `dt` (`3.5` rate for accent color, `7.0` rate for scroll/velocity/focus), plus velocity decay back to `0`.
-- Subtle fragment hash grain pass to reduce 8-bit banding on dark gradients.
-- Integrates Lenis smooth scrolling with a passive native `scroll` fallback.
-- Respects `prefers-reduced-motion: reduce` by disabling Lenis smoothing and snapping lerps immediately.
-- Strict `destroy()` teardown: cancels `requestAnimationFrame`, removes `resize` and `scroll` listeners, detaches and destroys Lenis, calls `WEBGL_lose_context`, and removes the canvas.
+### Semicircle Carousel Navigation (`src/components/ArcListRail.tsx`)
+- True circular rotating domain carousel displaying short domain labels (`Edge AI`, `WebGL`, `AI/ML`, `Systems`, `Web`) synced continuously to scroll progress with zero React re-renders per frame.
+- **Desktop (`lg+`):** Compact vertical semicircle wheel anchored along the right side of the screen (card stays dead-center) with `ChevronUp` / `ChevronDown` dial arrows tucked inside the arc hub.
+- **Mobile / Tablet (`< lg`):** Compact horizontal semicircle arch below the card with `ChevronLeft` / `ChevronRight` arrows inside the arc.
+- **Smooth click & keyboard transitions:** Clicking any domain name, pressing the dial arrows, or using `ArrowUp`/`ArrowDown`/`ArrowLeft`/`ArrowRight` plays a slow, calm sine ease-in-out scroll (`1700–2600ms`) so the card, semicircle wheel, and WebGL brushstroke painting glide together. Clicking the active domain advances to the next entry. Manual wheel/touch cancels any active click transition immediately.
 
-### Styling & Layering (`src/index.css`)
-- Tailwind CSS v4 enabled via `@import "tailwindcss";` with dark base defaults (`#06080e` background, `#f1f5f9` text) to prevent a white flash before WebGL mounts.
-- Fixed layering order:
-  1. `.wall-stage` (`fixed`, `inset: 0`, `z-index: 0`, `pointer-events: none`) — OGL canvas
-  2. `.wall-vignette` (`fixed`, `inset: 0`, `z-index: 1`, `pointer-events: none`) — edge radial/linear darkening
-  3. `<main>` (`relative z-10`) — exhibition plates and typography
-  4. Mobile sticky header (`sticky top-0 z-20 sm:hidden`) — active domain and counter
-- `.archive-plate` hover sheen tinted by `--plate-accent`, gated strictly behind `@media (hover: hover) and (pointer: fine)` with reduced-motion suppression (`@media (prefers-reduced-motion: reduce)` and `motion-reduce:transition-none`).
+### Procedural WebGL Paintings & Brushstroke Engine (`src/lib/`)
+- **5 bespoke procedural GLSL paintings (`src/lib/paintings.ts`):** Baked once at startup into offscreen color (`C`) and flow/depth/size (`G`) `RenderTarget`s (re-baked only when aspect ratio shifts significantly):
+  - `0` **Edge AI (`#22d3ee`)** — *Microcontroller Core*: concentric silicon pulse rings, radial bus traces, copper micro-accents, glowing core, and outer edge nodes.
+  - `1` **WebGL (`#f59e0b`)** — *Sculpted Energy Wave*: polar spiral curling wave in indigo, molten amber, and gold crest spray.
+  - `2` **AI/ML (`#a855f7`)** — *Neural Vortex*: stream-function potential field curving around 7 glowing attention nodes over deep indigo ridges.
+  - `3` **Systems (`#10b981`)** — *Monolith Mist*: 15 back-to-front vertical bus towers emerging from emerald-slate fog with emerald/amber signal registers.
+  - `4` **Web (`#38bdf8`)** — *Horizon Currents*: twilight-to-dawn sky with distant skyline silhouette and shimmering water reflections.
+- **Brushstroke rendering (`src/lib/strokeShaders.ts`):**
+  - Procedural 8-row brushstroke atlas (`512×512`) with bristle noise, dry-brush ends, pigment height, and mottling.
+  - **20,000 instanced multi-segment curved strips** (3 segments) scattered evenly via plastic-constant R2 quasi-random coordinates across 3 painterly layers (broad underpaint → midtone → fine detail).
+  - Living drift along each painting's baked flow tangent, staggered quintic morph, mid-transition vortex swirl, 3D curl turbulence, `-Z` camera dolly, and trailing color lag.
+- **Interactive stage (`src/lib/stage.ts`):**
+  - `48×27` spring-damped fluid curl stir field updated in-place via `gl.texSubImage2D`.
+  - Spring-damped long-press (`160ms`) 3D side-view orbit revealing the paintings' layered depth (ignores clicks on links/buttons/inputs).
+  - Consistent framing across portrait mobile and wide desktop viewports (`p *= max(1.0, 0.92 / max(uAsp, 0.25))` + proportional `uSize`).
+  - Adaptive DPR resolution scaling (drops resolution only, never stroke count).
+  - Full WebGL teardown in `destroy()` (cancels `requestAnimationFrame`, removes listeners, destroys Lenis, deletes all `RenderTarget`s and textures, calls `WEBGL_lose_context`, detaches canvas).
+  - Atmospheric backdrop keeping all 6 uniforms (`uTime`, `uResolution`, `uAccent`, `uScroll`, `uVelocity`, `uFocusY`), clamped velocity warp, exponential smoothing (`3.5` accent / `7.0` motion), and fragment hash grain against banding.
 
 ### Automated Archive Sync (`scripts/sync-archive.mjs` & `.github/workflows/sync.yml`)
 - Queries the GitHub GraphQL API for public repositories belonging to `Dexter0013` filtered by the `archive` topic.
 - Merges GitHub entries with `manual-entries.json`, sorts descending by `year`, and writes `public/archive.json` (currently **10 entries**).
-- Infers project domains and accent colors from repository topics:
+- Domain-to-accent inference:
 
 | Domain | Accent Color | Matching Topics |
 | --- | --- | --- |
@@ -55,12 +66,7 @@ A mobile-first exhibition wall portfolio built with **Vite**, **React**, **TypeS
 | `Systems` | `#10b981` | `c`, `cpp`, `compiler`, `systems` |
 | `Web` | `#38bdf8` | Default fallback |
 
-- Runs automatically via GitHub Actions daily (`0 0 * * *`) or manually via `workflow_dispatch`, committing updated `public/archive.json` changes with `github-actions[bot]`.
-
-### Project Guidelines & Build Fixes
-- Added project rules in `boundaries.md` covering domain mapping, asset fetching, layering, shader/motion rules, plate interactions, and folder layout.
-- Installed `ogl`, `lenis`, `tailwindcss`, and `@tailwindcss/vite`, registered `tailwindcss()` in `vite.config.ts`, and removed conflicting default Vite template CSS from `src/index.css`.
-- Verified `scripts/sync-archive.mjs`, `src/App.tsx`, `src/lib/stage.ts`, and `src/index.css` align with `boundaries.md`.
+- Runs daily via GitHub Actions (`0 0 * * *`) or manually via `workflow_dispatch`, committing updated `public/archive.json` with `github-actions[bot]`.
 
 ## Project Structure
 
@@ -70,7 +76,6 @@ New-Year-Archive/
 ├── .github/
 │   └── workflows/
 │       └── sync.yml              # Daily GitHub Actions archive sync
-├── boundaries.md                 # Project architecture and interaction guidelines
 ├── index.html                    # Root HTML shell and #root mount
 ├── manual-entries.json           # Manually curated archive entries
 ├── package.json                  # Dependencies and npm scripts
@@ -81,10 +86,14 @@ New-Year-Archive/
 │   └── sync-archive.mjs          # GitHub sync + manual merge + domain/accent inference
 └── src/
     ├── main.tsx                  # React root entry, imports ./index.css
-    ├── index.css                 # Tailwind v4 import, dark defaults, stage/vignette, plate sheen
-    ├── lib/
-    │   └── stage.ts              # OGL shader, Lenis controller, lerps, WebGL cleanup
-    └── App.tsx                   # Fetches archive.json, mounts stage, tracks active plate on scroll, renders wall
+    ├── index.css                 # Tailwind v4, dark defaults, vignette, liquid-glass styles
+    ├── App.tsx                   # Fetches archive.json, one-card-per-page layout, scroll sync, SVG filter
+    ├── components/
+    │   └── ArcListRail.tsx       # Semicircle rotating domain carousel + dial arrows
+    └── lib/
+        ├── paintings.ts          # 5 procedural GLSL domain paintings (color C + flow/depth G)
+        ├── strokeShaders.ts      # 8-row brush atlas + instanced brushstroke morph shaders
+        └── stage.ts              # OGL renderer, bake pipeline, stir field, dolly/orbit, cleanup
 ```
 
 ## Local Development
@@ -111,11 +120,13 @@ npm run lint
 
 > **Note:** Running `node scripts/sync-archive.mjs` without `--env-file=.env` (or `GITHUB_TOKEN` exported in the environment) will only include entries from `manual-entries.json`.
 
-## Remaining / Optional Cleanup
+## Remaining Cleanup / Polish
 
-- Configure `base` in `vite.config.ts` if deploying under a subpath (e.g., GitHub Pages).
-- Update `<title>` and favicon/metadata in `index.html` as needed.
-- Remove unused Vite starter files (`src/App.css` and `src/assets/{hero.png,react.svg,vite.svg}`) when ready.
+- Delete or `.gitignore` the untracked `kaigan-main/` reference folder before committing.
+- Remove unused leftover files (`src/components/ScratchCard.tsx`, `src/App.css`, `src/assets/`, `public/icons.svg`).
+- Hide `Live Demo` in `src/App.tsx` when `entry.url === entry.repo` (currently true for `Direct Preference Optimization Case Studies`).
+- Update `<title>`, meta description, `theme-color`, and relative favicon path in `index.html`.
+- Set `base` in `vite.config.ts` if deploying to a subpath (e.g., GitHub Pages).
 
 ## License
 

@@ -1,203 +1,873 @@
-import { Renderer, Program, Mesh, Triangle, Color } from 'ogl';
+import {
+  Color,
+  Geometry,
+  Mesh,
+  Program,
+  Renderer,
+  RenderTarget,
+  Texture,
+  Triangle,
+  type OGLRenderingContext,
+} from 'ogl';
 import Lenis from 'lenis';
+import { BAKE_FRAGMENT, BAKE_VERTEX } from './paintings';
+import {
+  BRUSH_FRAGMENT,
+  BRUSH_VERTEX,
+  STROKE_FRAGMENT,
+  STROKE_VERTEX,
+} from './strokeShaders';
 
-export interface WallStage {
+export interface StageStop {
+  scene: number;
+  accent: string;
+}
+
+export interface StageHandle {
   setAccent: (hex: string) => void;
   setFocus: (progress: number, velocity: number | undefined, focusY: number) => void;
+  setScene: (sceneIndex: number, accentHex?: string) => void;
+  setStops: (stops: StageStop[]) => void;
+  setPlateProgress: (plateFloat: number, scrollProgress: number, focusY: number) => void;
+  setSyncCallback: (cb: (() => void) | null) => void;
+  scrollTo: (target: HTMLElement) => void;
   destroy: () => void;
 }
 
-const VERTEX_SHADER = /* glsl */ `
-  attribute vec2 position;
-  void main() {
-    gl_Position = vec4(position, 0.0, 1.0);
-  }
+const SCENE_COUNT = 5;
+const OVER = 1.22;
+const TAN = 0.5;
+const DOLLY_L = 9.5;
+const PIVOT = 8.5;
+const GW = 48;
+const GH = 27;
+
+// Per-domain Kaigan painting parameters:
+// P = [flow drift, stroke length scale, color variance, stroke width scale]
+const SCENE_CONFIG: {
+  bg: [number, number, number];
+  P: [number, number, number, number];
+  spin: number;
+  turb: number;
+}[] = [
+  // 0: Edge AI — Microcontroller Core
+  { bg: [0.014, 0.028, 0.048], P: [0.025, 1.05, 0.16, 0.95], spin: -0.9, turb: 1.2 },
+  // 1: WebGL — Sculpted Energy Wave
+  { bg: [0.024, 0.032, 0.080], P: [0.055, 1.08, 0.14, 1.0], spin: 2.1, turb: 0.95 },
+  // 2: AI/ML — Neural Vortex
+  { bg: [0.028, 0.020, 0.090], P: [0.11, 1.12, 0.20, 1.0], spin: -1.6, turb: 1.25 },
+  // 3: Systems — Monolith Mist
+  { bg: [0.018, 0.044, 0.046], P: [0.018, 1.15, 0.08, 0.82], spin: 1.1, turb: 1.05 },
+  // 4: Web — Horizon Currents
+  { bg: [0.022, 0.052, 0.110], P: [0.04, 1.10, 0.22, 1.0], spin: 1.9, turb: 0.85 },
+];
+
+const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const ss = (a: number, b: number, x: number) => {
+  const t = clamp((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+
+const BACKDROP_VERTEX = /* glsl */ `
+attribute vec2 position;
+attribute vec2 uv;
+varying vec2 vUv;
+
+void main() {
+  vUv = uv;
+  gl_Position = vec4(position, 0.0, 1.0);
+}
 `;
 
-const FRAGMENT_SHADER = /* glsl */ `
-  precision highp float;
+const BACKDROP_FRAGMENT = /* glsl */ `
+precision highp float;
 
-  uniform float uTime;
-  uniform vec2 uResolution;
-  uniform vec3 uAccent;
-  uniform float uScroll;
-  uniform float uVelocity;
-  uniform float uFocusY;
+uniform float uTime;
+uniform vec2 uResolution;
+uniform vec3 uAccent;
+uniform float uScroll;
+uniform float uVelocity;
+uniform float uFocusY;
 
-  float hash(vec2 p) {
-    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-  }
+varying vec2 vUv;
 
-  void main() {
-    vec2 uv = gl_FragCoord.xy / max(uResolution, vec2(1.0));
-    float aspect = uResolution.x / max(uResolution.y, 1.0);
-    vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
+float hash21(vec2 p) {
+  p = fract(p * vec2(234.34, 435.345));
+  p += dot(p, p + 34.23);
+  return fract(p.x * p.y);
+}
 
-    // Clamped velocity warp so fast flicks bend the pools without blowing out contrast
-    float warpAmt = clamp(uVelocity * 0.012, -0.14, 0.14);
-    p.x += sin(p.y * 3.2 + uTime * 0.45) * warpAmt;
-    p.y += cos(p.x * 2.6 - uTime * 0.35) * (warpAmt * 0.65);
+void main() {
+  vec2 uv = gl_FragCoord.xy / max(uResolution, vec2(1.0));
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
 
-    // Primary pool tracks the active plate's vertical center
-    float focusOffsetY = (0.5 - clamp(uFocusY, 0.0, 1.0)) * 0.75;
-    vec2 primaryPos = vec2(
-      sin(uTime * 0.22 + uScroll * 3.14159) * 0.26 * aspect,
-      focusOffsetY + cos(uTime * 0.17) * 0.08
-    );
-    float primaryPool = smoothstep(1.15, 0.04, length(p - primaryPos));
+  float warp = clamp(uVelocity * 0.012, -0.14, 0.14);
+  vec2 p1 = vec2(0.55 + warp * 0.6, clamp(1.0 - uFocusY, 0.12, 0.88));
+  vec2 p2 = vec2(0.28 - warp * 0.4, fract(0.85 - uScroll * 0.65));
 
-    // Secondary pool drifts opposite to scroll progress for depth
-    vec2 secondaryPos = vec2(
-      cos(uTime * 0.16 - uScroll * 4.2) * 0.38 * aspect,
-      0.42 - uScroll * 0.85 + sin(uTime * 0.21) * 0.1
-    );
-    float secondaryPool = smoothstep(1.35, 0.08, length(p - secondaryPos));
+  float d1 = length((uv - p1) * vec2(aspect, 1.0));
+  float d2 = length((uv - p2) * vec2(aspect, 1.0));
 
-    vec3 base = vec3(0.024, 0.031, 0.052);
-    vec3 rim = uAccent;
+  float pool1 = exp(-d1 * d1 * 3.2) * 0.22;
+  float pool2 = exp(-d2 * d2 * 4.5) * 0.12;
 
-    float lightMix = clamp(primaryPool * 0.42 + secondaryPool * 0.22, 0.0, 0.62);
-    vec3 color = mix(base, rim * 0.36, lightMix);
+  vec3 base = vec3(0.0235, 0.0314, 0.0549); // #06080e
+  vec3 color = base + uAccent * (pool1 + pool2);
 
-    // Subtle grain to break up 8-bit banding on dark gradients
-    float grain = (hash(gl_FragCoord.xy + fract(uTime) * 100.0) - 0.5) * 0.022;
-    color += grain;
+  float grain = (hash21(gl_FragCoord.xy + fract(uTime) * 19.0) - 0.5) * 0.018;
+  color = max(color + grain, vec3(0.0));
 
-    gl_FragColor = vec4(max(color, 0.0), 1.0);
-  }
+  gl_FragColor = vec4(color, 1.0);
+}
 `;
 
-export function createWallStage(container: HTMLElement): WallStage {
+function createStrokeGeometry(gl: OGLRenderingContext, count: number, segs: number) {
+  // Multi-segment ribbon quad along X (0..1 length) and Y (-0.5..0.5 width) so strokes flex smoothly
+  const vertCount = (segs + 1) * 2;
+  const positions = new Float32Array(vertCount * 2);
+  const uvs = new Float32Array(vertCount * 2);
+  const indices = new Uint16Array(segs * 6);
+
+  for (let s = 0; s <= segs; s++) {
+    const x = s / segs;
+    const vi = s * 4;
+    positions[vi + 0] = x;
+    positions[vi + 1] = -0.5;
+    positions[vi + 2] = x;
+    positions[vi + 3] = 0.5;
+
+    uvs[vi + 0] = x;
+    uvs[vi + 1] = 0.0;
+    uvs[vi + 2] = x;
+    uvs[vi + 3] = 1.0;
+
+    if (s < segs) {
+      const i0 = s * 2;
+      const ii = s * 6;
+      indices[ii + 0] = i0;
+      indices[ii + 1] = i0 + 2;
+      indices[ii + 2] = i0 + 1;
+      indices[ii + 3] = i0 + 1;
+      indices[ii + 4] = i0 + 2;
+      indices[ii + 5] = i0 + 3;
+    }
+  }
+
+  const seeds = new Float32Array(count * 4);
+  const samples = new Float32Array(count * 2);
+  const layers = new Float32Array(count);
+
+  const l0End = Math.floor(count * 0.14);
+  const l1End = Math.floor(count * 0.46);
+
+  // Plastic-constant R2 quasi-random scatter gives even, gap-free coverage across the canvas
+  const g1 = 0.7548776662466927;
+  const g2 = 0.5698402909980532;
+
+  for (let i = 0; i < count; i++) {
+    const n = i + 1;
+    const s1 = Math.sin(n * 12.9898) * 43758.5453;
+    const s2 = Math.sin(n * 78.233) * 24634.6345;
+    const s3 = Math.sin(n * 37.719) * 19482.1234;
+    const s4 = Math.sin(n * 91.173) * 51239.8765;
+
+    seeds[i * 4 + 0] = s1 - Math.floor(s1);
+    seeds[i * 4 + 1] = s2 - Math.floor(s2);
+    seeds[i * 4 + 2] = s3 - Math.floor(s3);
+    seeds[i * 4 + 3] = s4 - Math.floor(s4);
+
+    // Separate phase offset per layer so underpaint / midtone / detail never stack identically
+    const layer = i < l0End ? 0 : i < l1End ? 1 : 2;
+    const u = (0.5 + n * g1 + layer * 0.31) % 1;
+    const v = (0.5 + n * g2 + layer * 0.17) % 1;
+    samples[i * 2 + 0] = u;
+    samples[i * 2 + 1] = v;
+    layers[i] = layer;
+  }
+
+  return new Geometry(gl, {
+    position: { size: 2, data: positions },
+    uv: { size: 2, data: uvs },
+    index: { data: indices },
+    aSeed: { instanced: 1, size: 4, data: seeds },
+    aSample: { instanced: 1, size: 2, data: samples },
+    aLayer: { instanced: 1, size: 1, data: layers },
+  });
+}
+
+function safeSetColor(target: Color, hex: string) {
+  try {
+    target.set(hex);
+  } catch {
+    target.set('#38bdf8');
+  }
+}
+
+function lerpColor(out: Color, a: Color, b: Color, t: number) {
+  out.r = a.r + (b.r - a.r) * t;
+  out.g = a.g + (b.g - a.g) * t;
+  out.b = a.b + (b.b - a.b) * t;
+}
+
+function writeLookAt(
+  out: Float32Array,
+  ex: number,
+  ey: number,
+  ez: number,
+  cx: number,
+  cy: number,
+  cz: number,
+) {
+  let bx = ex - cx;
+  let by = ey - cy;
+  let bz = ez - cz;
+  const bl = Math.hypot(bx, by, bz) || 1;
+  bx /= bl;
+  by /= bl;
+  bz /= bl;
+
+  let rx = bz;
+  let ry = 0;
+  let rz = -bx;
+  const rl = Math.hypot(rx, ry, rz) || 1;
+  rx /= rl;
+  ry /= rl;
+  rz /= rl;
+
+  const ux = by * rz - bz * ry;
+  const uy = bz * rx - bx * rz;
+  const uz = bx * ry - by * rx;
+
+  out[0] = rx; out[1] = ux; out[2] = bx; out[3] = 0;
+  out[4] = ry; out[5] = uy; out[6] = by; out[7] = 0;
+  out[8] = rz; out[9] = uz; out[10] = bz; out[11] = 0;
+  out[12] = -(rx * ex + ry * ey + rz * ez);
+  out[13] = -(ux * ex + uy * ey + uz * ez);
+  out[14] = -(bx * ex + by * ey + bz * ez);
+  out[15] = 1;
+}
+
+function writePerspective(out: Float32Array, asp: number, tanHalfFov: number, near: number, far: number) {
+  const f = 1 / tanHalfFov;
+  out[0] = f / Math.max(asp, 0.01); out[1] = 0; out[2] = 0; out[3] = 0;
+  out[4] = 0; out[5] = f; out[6] = 0; out[7] = 0;
+  out[8] = 0; out[9] = 0; out[10] = (far + near) / (near - far); out[11] = -1;
+  out[12] = 0; out[13] = 0; out[14] = (2 * far * near) / (near - far); out[15] = 0;
+}
+
+function deleteTarget(gl: OGLRenderingContext, target: RenderTarget) {
+  if (target.texture?.texture) gl.deleteTexture(target.texture.texture);
+  if (target.buffer) gl.deleteFramebuffer(target.buffer);
+}
+
+export function mountWallStage(container: HTMLElement): StageHandle {
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const isTouchDevice = window.innerWidth < 640;
+
   const renderer = new Renderer({
+    dpr: Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.25 : 2),
     alpha: false,
     antialias: false,
-    dpr: Math.min(window.devicePixelRatio || 1, 2),
+    powerPreference: 'high-performance',
   });
+
   const gl = renderer.gl;
-  gl.clearColor(0.024, 0.031, 0.052, 1);
+  const canvas = gl.canvas as HTMLCanvasElement;
+  canvas.style.width = '100%';
+  canvas.style.height = '100%';
+  canvas.style.display = 'block';
+  container.replaceChildren(canvas);
 
-  container.innerHTML = '';
-  container.appendChild(gl.canvas);
+  // Bake procedural 8-row brushstroke atlas once (Kaigan BRUSH_FS)
+  const brushTarget = new RenderTarget(gl, {
+    width: 512,
+    height: 512,
+    depth: false,
+    minFilter: gl.LINEAR,
+    magFilter: gl.LINEAR,
+  });
+  const brushMesh = new Mesh(gl, {
+    geometry: new Triangle(gl),
+    program: new Program(gl, {
+      vertex: BRUSH_VERTEX,
+      fragment: BRUSH_FRAGMENT,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  });
+  renderer.render({ scene: brushMesh, target: brushTarget });
 
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Bake all 5 procedural domain paintings once (color C + flow/depth/size G per scene)
+  const bakeUniforms = {
+    uScene: { value: 0 },
+    uMode: { value: 0 },
+    uAsp: { value: 1 },
+    uOver: { value: OVER },
+  };
+  const bakeMesh = new Mesh(gl, {
+    geometry: new Triangle(gl),
+    program: new Program(gl, {
+      vertex: BAKE_VERTEX,
+      fragment: BAKE_FRAGMENT,
+      uniforms: bakeUniforms,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  });
+
+  const makeBakeTarget = (w: number, h: number) =>
+    new RenderTarget(gl, {
+      width: w,
+      height: h,
+      depth: false,
+      minFilter: gl.LINEAR,
+      magFilter: gl.LINEAR,
+    });
+
+  let paintPairs: { color: RenderTarget; flow: RenderTarget }[] = [];
+  let bakedAsp = -1;
+
+  const bakeAllScenes = (aspect: number) => {
+    const safeAsp = Math.max(aspect, 0.25);
+    const bh = Math.round(Math.sqrt(260000 / safeAsp));
+    const bw = Math.max(64, Math.round(bh * safeAsp));
+    const safeBh = Math.max(64, bh);
+
+    paintPairs.forEach((pair) => {
+      deleteTarget(gl, pair.color);
+      deleteTarget(gl, pair.flow);
+    });
+
+    paintPairs = [];
+    bakeUniforms.uAsp.value = aspect;
+    for (let s = 0; s < SCENE_COUNT; s++) {
+      const color = makeBakeTarget(bw, safeBh);
+      const flow = makeBakeTarget(bw, safeBh);
+      bakeUniforms.uScene.value = s;
+      bakeUniforms.uMode.value = 0;
+      renderer.render({ scene: bakeMesh, target: color });
+      bakeUniforms.uMode.value = 1;
+      renderer.render({ scene: bakeMesh, target: flow });
+      paintPairs.push({ color, flow });
+    }
+    bakedAsp = aspect;
+  };
+
+  // Fluid 2D curl stir field encoded into RGBA8 (universal WebGL1/2 support)
+  const stirField = new Float32Array(GW * GH * 2);
+  const stirVel = new Float32Array(GW * GH * 2);
+  const stirBytes = new Uint8Array(GW * GH * 4);
+  for (let i = 0; i < GW * GH; i++) {
+    stirBytes[i * 4 + 0] = 128;
+    stirBytes[i * 4 + 1] = 128;
+    stirBytes[i * 4 + 2] = 0;
+    stirBytes[i * 4 + 3] = 255;
+  }
+  const stirTexture = new Texture(gl, {
+    image: stirBytes,
+    width: GW,
+    height: GH,
+    format: gl.RGBA,
+    internalFormat: gl.RGBA,
+    type: gl.UNSIGNED_BYTE,
+    minFilter: gl.LINEAR,
+    magFilter: gl.LINEAR,
+    wrapS: gl.CLAMP_TO_EDGE,
+    wrapT: gl.CLAMP_TO_EDGE,
+    generateMipmaps: false,
+    flipY: false,
+  });
 
   const currentAccent = new Color('#38bdf8');
   const targetAccent = new Color('#38bdf8');
+
+  const viewMatrix = new Float32Array(16);
+  const projMatrix = new Float32Array(16);
+  writeLookAt(viewMatrix, 0, 0, 0, 0, 0, -PIVOT);
+  writePerspective(projMatrix, 1, TAN, 0.1, 90);
+
+  const backdropUniforms = {
+    uTime: { value: 0 },
+    uResolution: { value: [1, 1] },
+    uAccent: { value: currentAccent },
+    uScroll: { value: 0 },
+    uVelocity: { value: 0 },
+    uFocusY: { value: 0.4 },
+  };
+
+  const backdropMesh = new Mesh(gl, {
+    geometry: new Triangle(gl),
+    program: new Program(gl, {
+      vertex: BACKDROP_VERTEX,
+      fragment: BACKDROP_FRAGMENT,
+      uniforms: backdropUniforms,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  });
+
+  // Initial bake so textures exist before creating strokeMesh uniforms
+  bakeAllScenes((container.clientWidth || window.innerWidth || 1) / (container.clientHeight || window.innerHeight || 1));
+
+  // Uniform stroke count and segments across all viewports (resolution scales adaptively instead)
+  const strokeCount = 20000;
+  const strokeSegs = 3;
+  const strokeGeometry = createStrokeGeometry(gl, strokeCount, strokeSegs);
+
+  const strokeUniforms = {
+    uBrush: { value: brushTarget.texture },
+    uColorA: { value: paintPairs[4].color.texture },
+    uFlowA: { value: paintPairs[4].flow.texture },
+    uColorB: { value: paintPairs[4].color.texture },
+    uFlowB: { value: paintPairs[4].flow.texture },
+    uStir: { value: stirTexture },
+    uView: { value: viewMatrix },
+    uProj: { value: projMatrix },
+    uTime: { value: 0 },
+    uAsp: { value: 1 },
+    uSize: { value: 1 },
+    uTan: { value: TAN },
+    uOver: { value: OVER },
+    uL: { value: DOLLY_L },
+    uMix: { value: 0 },
+    uSpin: { value: SCENE_CONFIG[4].spin },
+    uTurb: { value: SCENE_CONFIG[4].turb },
+    uVelocity: { value: 0 },
+    uParamsA: { value: [...SCENE_CONFIG[4].P] },
+    uParamsB: { value: [...SCENE_CONFIG[4].P] },
+    uReduced: { value: reducedMotion ? 1 : 0 },
+  };
+
+  const strokeMesh = new Mesh(gl, {
+    geometry: strokeGeometry,
+    program: new Program(gl, {
+      vertex: STROKE_VERTEX,
+      fragment: STROKE_FRAGMENT,
+      uniforms: strokeUniforms,
+      transparent: true,
+      cullFace: false,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  });
+
+  // Scroll-coupled stops mode (continuous Kaigan transitions between project plates)
+  let stops: { scene: number; color: Color }[] = [];
+  let targetIdx = 0;
+  let currentIdx = 0;
+
+  // Fallback discrete scene mode if setScene() is called without stops
+  let sceneFrom = 4;
+  let sceneTo = 4;
+  let discreteMorph = 1;
 
   let targetScroll = 0;
   let currentScroll = 0;
   let targetVelocity = 0;
   let currentVelocity = 0;
-  let targetFocusY = 0.5;
-  let currentFocusY = 0.5;
+  let targetFocusY = 0.4;
+  let currentFocusY = 0.4;
 
-  const program = new Program(gl, {
-    vertex: VERTEX_SHADER,
-    fragment: FRAGMENT_SHADER,
-    uniforms: {
-      uTime: { value: 0 },
-      uResolution: { value: [1, 1] },
-      uAccent: { value: [currentAccent.r, currentAccent.g, currentAccent.b] },
-      uScroll: { value: 0 },
-      uVelocity: { value: 0 },
-      uFocusY: { value: 0.5 },
-    },
-  });
+  let asp = 1;
+  let lastW = 0;
+  let lastH = 0;
+  let dprScale = 1;
+  let slowFrame = 0.016;
+  let seenFrames = 0;
+  let syncCallback: (() => void) | null = null;
+  let pointerMoved = false;
+  let pointerTargetX = 0;
+  let pointerTargetY = 0;
+  let pointerX = 0;
+  let pointerY = 0;
+  let stirDirty = false;
+  let stirUploaded = false;
 
-  const geometry = new Triangle(gl);
-  const mesh = new Mesh(gl, { geometry, program });
+  // Spring-damped press-and-hold side-view orbit (Kaigan hold physics)
+  let pressTimer: number | undefined;
+  let pressStart: [number, number] | null = null;
+  let isHolding = false;
+  let holdDir = 1;
+  let hold = 0;
+  let holdV = 0;
 
-  const resize = () => {
-    const width = container.clientWidth || window.innerWidth;
-    const height = container.clientHeight || window.innerHeight;
+  const resize = (force = false) => {
+    const width = container.clientWidth || window.innerWidth || 1;
+    const height = container.clientHeight || window.innerHeight || 1;
+    if (!force && width === lastW && height === lastH) return;
+    lastW = width;
+    lastH = height;
+
+    const baseDpr = Math.min(window.devicePixelRatio || 1, 2);
+    const pxBudget = width < 640 ? 1.3e6 : 2.5e6;
+    const cap = Math.sqrt(pxBudget / Math.max(width * height * baseDpr * baseDpr, 1));
+    renderer.dpr = Math.max(0.5, baseDpr * Math.min(1, cap) * dprScale);
+
+    asp = width / height;
+    const portraitScale = Math.max(1, 0.92 / Math.max(asp, 0.25));
     renderer.setSize(width, height);
-    program.uniforms.uResolution.value = [gl.drawingBufferWidth, gl.drawingBufferHeight];
-  };
-  resize();
-  window.addEventListener('resize', resize);
+    backdropUniforms.uResolution.value = [gl.drawingBufferWidth, gl.drawingBufferHeight];
+    strokeUniforms.uAsp.value = asp;
+    strokeUniforms.uSize.value = Math.pow(portraitScale, -0.55);
+    writePerspective(projMatrix, asp, TAN, 0.1, 90);
 
-  const lenis = reducedMotion ? null : new Lenis({ smoothWheel: true });
-
-  const onLenisScroll = (e: { progress?: number; velocity?: number }) => {
-    if (typeof e.progress === 'number') targetScroll = e.progress;
-    if (typeof e.velocity === 'number') targetVelocity = e.velocity;
+    // Re-bake paintings when aspect ratio changes so framing stays consistent across resizes
+    if (Math.abs(asp - bakedAsp) > 0.04) {
+      bakeAllScenes(asp);
+    }
+    syncCallback?.();
   };
-  lenis?.on('scroll', onLenisScroll);
+  resize(true);
 
-  const onFallbackScroll = () => {
-    if (lenis) return;
-    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-    targetScroll = window.scrollY / maxScroll;
+  const onNativeScroll = () => {
+    const maxScroll = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1);
+    targetScroll = clamp(window.scrollY / maxScroll);
   };
-  window.addEventListener('scroll', onFallbackScroll, { passive: true });
+
+  let lenis: Lenis | null = null;
+  if (!reducedMotion) {
+    // Native instant scroll responsiveness (no wheel lag); shader morphs smoothly behind it
+    lenis = new Lenis({
+      smoothWheel: false,
+    });
+    lenis.on('scroll', (e: { scroll?: number; limit?: number; velocity?: number }) => {
+      const limit =
+        e.limit && e.limit > 0
+          ? e.limit
+          : Math.max(document.documentElement.scrollHeight - window.innerHeight, 1);
+      const scrollPos = typeof e.scroll === 'number' ? e.scroll : window.scrollY;
+      targetScroll = clamp(scrollPos / limit);
+      if (typeof e.velocity === 'number') {
+        targetVelocity = e.velocity;
+      }
+    });
+  } else {
+    window.addEventListener('scroll', onNativeScroll, { passive: true });
+  }
+
+  const updatePointer = (e: PointerEvent) => {
+    const w = window.innerWidth || 1;
+    const h = window.innerHeight || 1;
+    pointerTargetX = (e.clientX / w) * 2 - 1;
+    pointerTargetY = 1 - (e.clientY / h) * 2;
+    pointerMoved = true;
+  };
+
+  const endPress = () => {
+    window.clearTimeout(pressTimer);
+    isHolding = false;
+    pressStart = null;
+  };
+
+  const onPointerMove = (e: PointerEvent) => {
+    if (reducedMotion) return;
+    if (!finePointer && e.pointerType === 'mouse') return;
+    updatePointer(e);
+    if (pressStart && e.pointerType !== 'mouse') {
+      if (Math.hypot(e.clientX - pressStart[0], e.clientY - pressStart[1]) > 14) {
+        endPress();
+      }
+    }
+  };
+
+  const onPointerDown = (e: PointerEvent) => {
+    if (reducedMotion) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('a,button,input,textarea,select')) return;
+    updatePointer(e);
+    pressStart = [e.clientX, e.clientY];
+    window.clearTimeout(pressTimer);
+    pressTimer = window.setTimeout(() => {
+      isHolding = true;
+      holdDir = pointerTargetX > 0 ? -1 : 1;
+    }, 160);
+  };
+
+  const onResize = () => resize(false);
+  window.addEventListener('resize', onResize, { passive: true });
+  window.addEventListener('pointermove', onPointerMove, { passive: true });
+  window.addEventListener('pointerdown', onPointerDown, { passive: true });
+  window.addEventListener('pointerup', endPress, { passive: true });
+  window.addEventListener('pointercancel', endPress, { passive: true });
+  window.addEventListener('blur', endPress);
+
+  const stepStir = (dt: number, dx: number, dy: number) => {
+    const mxg = (pointerX * 0.5 + 0.5) * GW;
+    const myg = (pointerY * 0.5 + 0.5) * GH;
+    const amp = Math.min(1, dt * 60);
+    const R = 3.3;
+    const invR2 = 1 / (R * R);
+    const sp = Math.hypot(dx * asp, dy);
+    const damp = Math.exp(-dt * 3.4);
+    const gridAsp = asp / (GW / GH);
+
+    let maxMag = 0;
+    for (let j = 0, k = 0, b = 0; j < GH; j++) {
+      const Y = j + 0.5 - myg;
+      const Y2 = Y * Y;
+      for (let i = 0; i < GW; i++, k += 2, b += 4) {
+        const X = (i + 0.5 - mxg) * gridAsp;
+        const w = Math.exp(-(X * X + Y2) * invR2);
+
+        let vx = stirVel[k];
+        let vy = stirVel[k + 1];
+        let sx = stirField[k];
+        let sy = stirField[k + 1];
+
+        vx += (dx * asp * 14 * w - Y * sp * w * 2.6) * amp;
+        vy += (dy * 14 * w + X * sp * w * 2.6) * amp;
+        vx += -sx * 10 * dt;
+        vy += -sy * 10 * dt;
+        vx *= damp;
+        vy *= damp;
+
+        sx = clamp(sx + vx * dt, -0.6, 0.6);
+        sy = clamp(sy + vy * dt, -0.6, 0.6);
+
+        stirVel[k] = vx;
+        stirVel[k + 1] = vy;
+        stirField[k] = sx;
+        stirField[k + 1] = sy;
+
+        const m = Math.abs(sx) + Math.abs(sy);
+        if (m > maxMag) maxMag = m;
+
+        stirBytes[b] = Math.round((sx / 1.2 + 0.5) * 255);
+        stirBytes[b + 1] = Math.round((sy / 1.2 + 0.5) * 255);
+      }
+    }
+
+    if (maxMag > 0.001 || stirDirty) {
+      if (!stirUploaded || !stirTexture.texture) {
+        stirTexture.needsUpdate = true;
+        stirUploaded = true;
+      } else {
+        gl.bindTexture(gl.TEXTURE_2D, stirTexture.texture);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, GW, GH, gl.RGBA, gl.UNSIGNED_BYTE, stirBytes);
+      }
+      stirDirty = maxMag > 0.001;
+    }
+  };
 
   let rafId = 0;
   let lastTime = performance.now();
   let elapsed = 0;
 
   const tick = (now: number) => {
-    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    rafId = window.requestAnimationFrame(tick);
+    const raw = (now - lastTime) / 1000;
+    const dt = clamp(raw, 0.001, 0.05);
     lastTime = now;
+    if (!reducedMotion) elapsed += dt;
 
-    if (!reducedMotion) {
-      elapsed += dt;
-      lenis?.raf(now);
-      if (lenis) {
-        targetScroll = lenis.progress;
-        targetVelocity = lenis.velocity;
+    // Kaigan adaptive resolution scaler: reduce DPR if frames drop below ~38fps, never drop strokes
+    if (raw < 0.2 && ++seenFrames > 30) {
+      slowFrame = mix(slowFrame, raw, 0.05);
+      if (seenFrames > 90 && slowFrame > 0.026 && dprScale > 0.6) {
+        dprScale = Math.max(0.6, dprScale * 0.85);
+        seenFrames = 0;
+        resize(true);
       }
     }
 
-    const accentLerp = reducedMotion ? 1 : 1 - Math.exp(-dt * 3.5);
-    const motionLerp = reducedMotion ? 1 : 1 - Math.exp(-dt * 7.0);
+    lenis?.raf(now);
+    syncCallback?.();
 
-    currentAccent.r += (targetAccent.r - currentAccent.r) * accentLerp;
-    currentAccent.g += (targetAccent.g - currentAccent.g) * accentLerp;
-    currentAccent.b += (targetAccent.b - currentAccent.b) * accentLerp;
+    const colorAlpha = reducedMotion ? 1 : 1 - Math.exp(-3.5 * dt);
+    const motionAlpha = reducedMotion ? 1 : 1 - Math.exp(-7.0 * dt);
 
-    currentScroll += (targetScroll - currentScroll) * motionLerp;
-    currentVelocity += (targetVelocity - currentVelocity) * motionLerp;
-    currentFocusY += (targetFocusY - currentFocusY) * motionLerp;
+    if (!reducedMotion && !pointerMoved) {
+      pointerTargetX = Math.sin(elapsed * 0.5) * 0.35;
+      pointerTargetY = Math.sin(elapsed * 0.37 + 1) * 0.25;
+    }
 
-    // Decay velocity back toward 0 when Lenis stops emitting
-    targetVelocity *= Math.exp(-dt * 8.0);
+    const ox = pointerX;
+    const oy = pointerY;
+    const ptrAlpha = reducedMotion ? 1 : 1 - Math.exp(-9.0 * dt);
+    pointerX = mix(pointerX, pointerTargetX, ptrAlpha);
+    pointerY = mix(pointerY, pointerTargetY, ptrAlpha);
 
-    program.uniforms.uTime.value = elapsed;
-    program.uniforms.uAccent.value = [currentAccent.r, currentAccent.g, currentAccent.b];
-    program.uniforms.uScroll.value = currentScroll;
-    program.uniforms.uVelocity.value = currentVelocity;
-    program.uniforms.uFocusY.value = currentFocusY;
+    if (!reducedMotion) {
+      stepStir(dt, pointerMoved ? pointerX - ox : 0, pointerMoved ? pointerY - oy : 0);
 
-    renderer.render({ scene: mesh });
-    rafId = window.requestAnimationFrame(tick);
+      const hk = isHolding ? 1 : 0;
+      holdV += ((hk - hold) * 26 - holdV * 9) * dt;
+      hold = clamp(hold + holdV * dt, -0.05, 1.05);
+    }
+
+    currentScroll += (targetScroll - currentScroll) * motionAlpha;
+    currentFocusY += (targetFocusY - currentFocusY) * motionAlpha;
+    currentVelocity += (targetVelocity - currentVelocity) * motionAlpha;
+    targetVelocity *= Math.exp(-8.0 * dt);
+
+    let sA = 4;
+    let sB = 4;
+    let activeMix = 0;
+
+    if (stops.length > 0) {
+      if (reducedMotion) {
+        currentIdx = targetIdx;
+      } else {
+        // Keep cards instant while the WebGL painting morphs smoothly (exact Kaigan 4.2 rate)
+        const diff = targetIdx - currentIdx;
+        currentIdx += diff * (1 - Math.exp(-dt * 4.2));
+        if (Math.abs(diff) < 0.0008) currentIdx = targetIdx;
+      }
+
+      const i = Math.min(Math.floor(currentIdx), stops.length - 1);
+      const j = Math.min(i + 1, stops.length - 1);
+      const stopA = stops[i];
+      const stopB = stops[j];
+      sA = stopA.scene;
+      sB = stopB.scene;
+      const rawMix = i === j ? 0 : currentIdx - i;
+      activeMix = i === j ? 0 : ss(0.18, 0.88, rawMix);
+
+      lerpColor(targetAccent, stopA.color, stopB.color, ss(0.25, 0.8, activeMix));
+    } else {
+      if (discreteMorph < 1) {
+        discreteMorph = reducedMotion ? 1 : Math.min(1, discreteMorph + dt * 1.15);
+      }
+      sA = sceneFrom;
+      sB = sceneTo;
+      activeMix = discreteMorph;
+    }
+
+    const cfgA = SCENE_CONFIG[sA] ?? SCENE_CONFIG[4];
+    const cfgB = SCENE_CONFIG[sB] ?? SCENE_CONFIG[4];
+    const pairA = paintPairs[sA] ?? paintPairs[4];
+    const pairB = paintPairs[sB] ?? paintPairs[4];
+
+    currentAccent.r += (targetAccent.r - currentAccent.r) * colorAlpha;
+    currentAccent.g += (targetAccent.g - currentAccent.g) * colorAlpha;
+    currentAccent.b += (targetAccent.b - currentAccent.b) * colorAlpha;
+
+    // Kaigan camera dolly along -Z + subtle sway + long-press 3D side orbit
+    const go = -DOLLY_L * (activeMix < 1 ? mix(activeMix * activeMix * (3 - 2 * activeMix), activeMix, 0.25) : 1);
+    const q = reducedMotion ? 0 : 1;
+    const sx = (pointerX * 0.42 + Math.sin(elapsed * 0.23) * 0.16) * q;
+    const sy = (pointerY * 0.24 + Math.sin(elapsed * 0.31 + 1) * 0.09) * q;
+    const yaw = hold * 0.74 * holdDir;
+    const pit = hold * 0.2;
+    const camDist = PIVOT + hold * 3.2;
+
+    const ex = Math.sin(yaw) * Math.cos(pit) * camDist + sx;
+    const ey = Math.sin(pit) * camDist + sy;
+    const ez = go - PIVOT + Math.cos(yaw) * Math.cos(pit) * camDist;
+    writeLookAt(viewMatrix, ex, ey, ez, sx * 0.12, sy * 0.12, go - PIVOT);
+
+    backdropUniforms.uTime.value = elapsed;
+    backdropUniforms.uScroll.value = currentScroll;
+    backdropUniforms.uVelocity.value = currentVelocity;
+    backdropUniforms.uFocusY.value = currentFocusY;
+
+    strokeUniforms.uColorA.value = pairA.color.texture;
+    strokeUniforms.uFlowA.value = pairA.flow.texture;
+    strokeUniforms.uColorB.value = pairB.color.texture;
+    strokeUniforms.uFlowB.value = pairB.flow.texture;
+    strokeUniforms.uParamsA.value = cfgA.P;
+    strokeUniforms.uParamsB.value = cfgB.P;
+    strokeUniforms.uTime.value = elapsed;
+    strokeUniforms.uMix.value = activeMix;
+    strokeUniforms.uSpin.value = cfgA.spin;
+    strokeUniforms.uTurb.value = cfgA.turb;
+    strokeUniforms.uVelocity.value = currentVelocity;
+
+    renderer.render({ scene: backdropMesh });
+    renderer.render({ scene: strokeMesh, clear: false });
   };
 
   rafId = window.requestAnimationFrame(tick);
 
   return {
     setAccent(hex: string) {
-      try {
-        targetAccent.set(hex);
-      } catch {
-        targetAccent.set('#38bdf8');
-      }
+      safeSetColor(targetAccent, hex);
+      if (reducedMotion) currentAccent.copy(targetAccent);
     },
     setFocus(progress: number, velocity: number | undefined, focusY: number) {
-      targetScroll = Math.min(1, Math.max(0, progress));
+      targetScroll = clamp(progress);
+      targetFocusY = clamp(focusY);
       if (typeof velocity === 'number') targetVelocity = velocity;
-      targetFocusY = Math.min(1, Math.max(0, focusY));
+      if (reducedMotion) {
+        currentScroll = targetScroll;
+        currentFocusY = targetFocusY;
+      }
+    },
+    setScene(sceneIndex: number, accentHex?: string) {
+      const clamped = Math.max(0, Math.min(SCENE_COUNT - 1, Math.round(sceneIndex)));
+      if (accentHex) {
+        safeSetColor(targetAccent, accentHex);
+        if (reducedMotion) currentAccent.copy(targetAccent);
+      }
+      if (stops.length > 0) return;
+      if (clamped === sceneTo) return;
+      const effectiveScene = discreteMorph >= 0.5 ? sceneTo : sceneFrom;
+      sceneFrom = effectiveScene;
+      sceneTo = clamped;
+      discreteMorph = reducedMotion ? 1 : 0;
+    },
+    setStops(nextStops: StageStop[]) {
+      stops = nextStops.map((s) => {
+        const c = new Color('#38bdf8');
+        safeSetColor(c, s.accent);
+        return { scene: Math.max(0, Math.min(SCENE_COUNT - 1, Math.round(s.scene))), color: c };
+      });
+      if (stops.length > 0) {
+        targetIdx = clamp(targetIdx, 0, stops.length - 1);
+        currentIdx = targetIdx;
+        const first = stops[Math.floor(currentIdx)];
+        targetAccent.copy(first.color);
+        currentAccent.copy(first.color);
+      }
+    },
+    setPlateProgress(plateFloat: number, scrollProgress: number, focusY: number) {
+      targetScroll = clamp(scrollProgress);
+      targetFocusY = clamp(focusY);
+      if (stops.length > 0) {
+        targetIdx = clamp(plateFloat, 0, stops.length - 1);
+        if (reducedMotion) currentIdx = targetIdx;
+      }
+      if (reducedMotion) {
+        currentScroll = targetScroll;
+        currentFocusY = targetFocusY;
+      }
+    },
+    setSyncCallback(cb: (() => void) | null) {
+      syncCallback = cb;
+      cb?.();
+    },
+    scrollTo(target: HTMLElement) {
+      if (lenis) {
+        lenis.scrollTo(target, { immediate: true });
+      } else {
+        target.scrollIntoView({ behavior: 'instant', block: 'center' });
+      }
+      syncCallback?.();
     },
     destroy() {
+      syncCallback = null;
       window.cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', resize);
-      window.removeEventListener('scroll', onFallbackScroll);
-      lenis?.off('scroll', onLenisScroll);
+      window.clearTimeout(pressTimer);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', onNativeScroll);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointerup', endPress);
+      window.removeEventListener('pointercancel', endPress);
+      window.removeEventListener('blur', endPress);
       lenis?.destroy();
-      const loseContext = gl.getExtension('WEBGL_lose_context');
-      loseContext?.loseContext();
-      if (gl.canvas.parentNode === container) {
-        container.removeChild(gl.canvas);
-      }
+      lenis = null;
+      paintPairs.forEach((pair) => {
+        deleteTarget(gl, pair.color);
+        deleteTarget(gl, pair.flow);
+      });
+      paintPairs = [];
+      deleteTarget(gl, brushTarget);
+      if (stirTexture.texture) gl.deleteTexture(stirTexture.texture);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      canvas.remove();
     },
   };
 }
