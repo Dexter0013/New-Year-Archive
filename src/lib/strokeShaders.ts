@@ -88,6 +88,7 @@ uniform float uTime;
 uniform float uAmbientTime;
 uniform float uAmbientAmp;
 uniform float uFinale;
+uniform vec2 uHomePair;
 uniform float uAsp;
 uniform float uSize;
 uniform float uTan;
@@ -139,7 +140,8 @@ StrokeSample samplePainting(
   vec2 sampleUv,
   vec4 h,
   float layer,
-  float motion
+  float motion,
+  float t
 ) {
   StrokeSample s;
   vec4 cSample = texture2D(texC, sampleUv);
@@ -147,7 +149,7 @@ StrokeSample samplePainting(
   vec2 f = decodeFlow(gSample);
 
   // Subtle living brush drift along the painting's flow tangent (exact Kaigan trick)
-  float ph = fract(uTime * 0.095 * (0.6 + 0.8 * h.w) * motion + h.x);
+  float ph = fract(t * 0.095 * (0.6 + 0.8 * h.w) * motion + h.x);
   float life = mix(1.0, smoothstep(0.0, 0.2, ph) * (1.0 - smoothstep(0.8, 1.0, ph)), motion);
 
   float base = layer < 0.5 ? 0.24 : (layer < 1.5 ? 0.115 : 0.056);
@@ -187,8 +189,8 @@ StrokeSample samplePainting(
 }
 
 void main() {
-  // Dedicated trailing firework spark layer (aLayer == 3), drawn LAST on top of everything
-  // just like Kaigan's hero dragon (id >= uCloud). Hidden cleanly when not on New Year 2027.
+  // Dedicated trailing particle band (aLayer == 3), drawn LAST on top of everything
+  // just like Kaigan's hero dragon (id >= uCloud) so New Year 2027 fireworks never get buried.
   if (aLayer > 2.5) {
     if (uFinale < 0.005) {
       gl_Position = vec4(9.0, 9.0, 9.0, 1.0);
@@ -302,8 +304,16 @@ void main() {
   e = e * e * e * (e * (e * 6.0 - 15.0) + 10.0);
   float k = sin(e * PI);
 
-  StrokeSample a = samplePainting(uColorA, uFlowA, uParamsA, aSample, aSeed, aLayer, motion);
-  StrokeSample b = samplePainting(uColorB, uFlowB, uParamsB, aSample, aSeed, aLayer, motion);
+  float homeA = uHomePair.x;
+  float homeB = uHomePair.y;
+  StrokeSample a = samplePainting(
+    uColorA, uFlowA, uParamsA, aSample, aSeed, aLayer,
+    max(motion, homeA), homeA > 0.5 ? uAmbientTime : uTime
+  );
+  StrokeSample b = samplePainting(
+    uColorB, uFlowB, uParamsB, aSample, aSeed, aLayer,
+    max(motion, homeB), homeB > 0.5 ? uAmbientTime : uTime
+  );
 
   // Incoming painting sits uL units deeper along -Z so camera dollies through it
   b.pos.z -= uL;

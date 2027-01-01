@@ -63,7 +63,7 @@ const SCENE_CONFIG: {
   // 5: New Year 2027 Finale — Golden Starbursts & Reflections
   { bg: [0.022, 0.020, 0.048], P: [0.14, 1.18, 0.24, 0.96], spin: 2.3, turb: 1.15 },
   // 6: Home Hero — Electric Turquoise Neon Canyon Alley
-  { bg: [0.008, 0.028, 0.036], P: [0.045, 1.08, 0.16, 0.94], spin: 1.4, turb: 0.95 },
+  { bg: [0.008, 0.028, 0.036], P: [0.085, 1.08, 0.16, 0.94], spin: 1.4, turb: 0.95 },
 ];
 
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -130,8 +130,8 @@ void main() {
   // never leave black gaps on mobile or during transitions
   vec3 underA = texture2D(uColorA, uv).rgb;
   vec3 underB = texture2D(uColorB, uv).rgb;
-  vec3 underpaint = mix(underA, underB, smoothstep(0.0, 1.0, uMix)) * 0.42;
-  vec3 color = mix(base, underpaint, 0.62) + uAccent * (pool1 * 0.45 + pool2 * 0.35 + sheenGlow);
+  vec3 underpaint = mix(underA, underB, smoothstep(0.0, 1.0, uMix)) * 0.56;
+  vec3 color = mix(base, underpaint, 0.76) + uAccent * (pool1 * 0.45 + pool2 * 0.35 + sheenGlow);
 
   // Synced radial flash bloom behind the animated New Year 2027 firework bursts
   if (uFinale > 0.005) {
@@ -486,7 +486,7 @@ export function mountWallStage(container: HTMLElement): StageHandle {
   const strokeCount = isSmallScreen ? 10500 : 20000;
   const fireworkCount = isSmallScreen ? 480 : 1800;
   const strokeSegs = isSmallScreen ? 1 : 3;
-  const mobileSizeBoost = isSmallScreen ? 0.78 : 1.0;
+  const mobileSizeBoost = isSmallScreen ? 0.88 : 1.0;
   const strokeGeometry = createStrokeGeometry(gl, strokeCount, fireworkCount, strokeSegs);
 
   const strokeUniforms = {
@@ -502,6 +502,7 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     uAmbientTime: { value: 0 },
     uAmbientAmp: { value: isSmallScreen ? 0 : 1 },
     uFinale: { value: 0 },
+    uHomePair: { value: [0, 0] },
     uAsp: { value: 1 },
     uSize: { value: 1 },
     uTan: { value: TAN },
@@ -867,6 +868,10 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     strokeUniforms.uTime.value = elapsed;
     strokeUniforms.uAmbientTime.value = ambientTime;
     strokeUniforms.uFinale.value = finaleW;
+    strokeUniforms.uHomePair.value[0] = sA === 6 ? 1 : 0;
+    strokeUniforms.uHomePair.value[1] = sB === 6 ? 1 : 0;
+    strokeUniforms.uHomePair.value[0] = sA === 6 ? 1 : 0;
+    strokeUniforms.uHomePair.value[1] = sB === 6 ? 1 : 0;
     strokeUniforms.uL.value = dollyLen;
     strokeUniforms.uMix.value = activeMix;
     // Calm staggered cross-dissolve on compact/portrait viewports (even if resized from desktop)

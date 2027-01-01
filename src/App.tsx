@@ -441,9 +441,9 @@ export function App() {
         <button
           type="button"
           onClick={() => jumpToEntry(HERO_ID)}
-          className="pointer-events-auto cursor-pointer whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.16em] text-slate-300 transition-colors hover:text-white sm:text-[11px] sm:tracking-[0.28em]"
+          className="pointer-events-auto cursor-pointer whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.08em] text-slate-300 transition-colors hover:text-white sm:text-[11px] sm:tracking-[0.28em]"
         >
-          Deepraj Archive 2026
+          Deepraj's Top 10 Repo 2026
         </button>
 
         {entries.length > 0 && !isHeroActive && (
