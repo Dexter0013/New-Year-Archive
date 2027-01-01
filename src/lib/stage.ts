@@ -754,8 +754,9 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     lenis?.raf(now);
     syncCallback?.();
 
-    const colorAlpha = 1 - Math.exp(-3.5 * dt);
-    const motionAlpha = 1 - Math.exp(-7.0 * dt);
+    const isCompact = isSmallScreen || asp < 0.85;
+    const colorAlpha = 1 - Math.exp(-(isCompact ? 8.5 : 3.5) * dt);
+    const motionAlpha = 1 - Math.exp(-(isCompact ? 10.0 : 7.0) * dt);
 
     if (!reducedMotion && !pointerMoved) {
       pointerTargetX = Math.sin(elapsed * 0.5) * 0.35;
@@ -785,10 +786,9 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     let sB = 4;
     let activeMix = 0;
 
-    const isCompact = isSmallScreen || asp < 0.85;
     if (stops.length > 0) {
-      // Smooth Kaigan glide; clamped dt prevents jump spikes on slower mobile frames
-      const morphRate = isCompact ? 5.2 : 4.2;
+      // Compact/mobile screens get a much shorter, brisker morph so transitions finish inside a single swipe
+      const morphRate = isCompact ? 10.5 : 4.2;
       const diff = targetIdx - currentIdx;
       currentIdx += diff * (1 - Math.exp(-dt * morphRate));
       if (Math.abs(diff) < 0.0008) currentIdx = targetIdx;
@@ -820,8 +820,9 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     currentAccent.g += (targetAccent.g - currentAccent.g) * colorAlpha;
     currentAccent.b += (targetAccent.b - currentAccent.b) * colorAlpha;
 
-    // Kaigan camera dolly along -Z + subtle sway + long-press 3D side orbit
-    const go = -DOLLY_L * (activeMix < 1 ? mix(activeMix * activeMix * (3 - 2 * activeMix), activeMix, 0.25) : 1);
+    // Kaigan camera dolly along -Z (shortened travel on small screens so it fits cleanly inside 100svh)
+    const dollyLen = isCompact ? 3.2 : DOLLY_L;
+    const go = -dollyLen * (activeMix < 1 ? mix(activeMix * activeMix * (3 - 2 * activeMix), activeMix, 0.25) : 1);
     const q = reducedMotion || isSmallScreen ? 0 : 1;
     const sx = (pointerX * 0.42 + Math.sin(elapsed * 0.23) * 0.16) * q;
     const sy = (pointerY * 0.24 + Math.sin(elapsed * 0.31 + 1) * 0.09) * q;
@@ -850,6 +851,7 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     strokeUniforms.uTime.value = elapsed;
     strokeUniforms.uAmbientTime.value = ambientTime;
     strokeUniforms.uFinale.value = finaleW;
+    strokeUniforms.uL.value = dollyLen;
     strokeUniforms.uMix.value = activeMix;
     // Calm staggered cross-dissolve on compact/portrait viewports (even if resized from desktop)
     strokeUniforms.uSpin.value = isCompact ? 0 : cfgA.spin;
