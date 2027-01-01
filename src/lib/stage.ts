@@ -407,8 +407,9 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     paintPairs = [];
     bakeUniforms.uAsp.value = aspect;
     for (let s = 0; s < SCENE_COUNT; s++) {
-      // Match Kaigan: NEAREST filtering prevents linear blending from smearing depth, flow & edges
-      const color = makeBakeTarget(bw, safeBh, gl.NEAREST);
+      // LINEAR on color so the toned underpaint & transitions are silky smooth (zero blockiness);
+      // NEAREST on flow so depth & flow-tangent edges stay sharp
+      const color = makeBakeTarget(bw, safeBh, gl.LINEAR);
       const flow = makeBakeTarget(bw, safeBh, gl.NEAREST);
       bakeUniforms.uScene.value = s;
       bakeUniforms.uMode.value = 0;

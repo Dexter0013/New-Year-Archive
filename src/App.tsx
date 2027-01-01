@@ -168,7 +168,6 @@ export function App() {
       window.cancelAnimationFrame(scrollAnimRef.current);
       scrollAnimRef.current = 0;
     }
-    document.documentElement.style.scrollSnapType = '';
   };
 
   useEffect(() => {
@@ -198,26 +197,49 @@ export function App() {
     const delta = targetY - startY;
     if (Math.abs(delta) < 2) return;
 
-    // Smooth eased click scroll on all screens (calmer 850–1350ms glide on phones/tablets; 1700–2600ms on desktop)
-    document.documentElement.style.scrollSnapType = 'none';
+    // Precompute exact start/target section indices so carousel & WebGL sync cleanly with zero layout thrash
+    const allSections = Array.from(document.querySelectorAll<HTMLElement>('[data-entry-id]'));
+    const targetIdx = allSections.indexOf(el);
+    const focusLine = window.innerHeight * 0.5;
+    let startIdx = 0;
+    for (let i = 0; i < allSections.length - 1; i++) {
+      const rA = allSections[i].getBoundingClientRect();
+      const rB = allSections[i + 1].getBoundingClientRect();
+      const cA = rA.top + rA.height * 0.5;
+      const cB = rB.top + rB.height * 0.5;
+      if (focusLine >= cA && focusLine <= cB) {
+        startIdx = i + (focusLine - cA) / Math.max(cB - cA, 1);
+        break;
+      }
+      if (focusLine > cB) startIdx = i + 1;
+    }
+
     const isCompact = window.innerWidth < 1280;
     const duration = isCompact
-      ? Math.min(1350, Math.max(850, Math.abs(delta) * 0.95))
+      ? Math.min(1100, Math.max(680, Math.abs(delta) * 0.85))
       : Math.min(2600, Math.max(1700, Math.abs(delta) * 0.9));
-    const startTime = performance.now();
+
+    let startTime: number | null = null;
 
     const step = (now: number) => {
-      const t = Math.min(1, (now - startTime) / duration);
-    // Soft ease-in-out cubic without Math.round so Retina/high-DPI screens scroll silky smooth
-    const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-    window.scrollTo({ top: startY + delta * eased, behavior: 'instant' });
+      if (startTime === null) startTime = now;
+      const t = Math.min(1, Math.max(0, (now - startTime) / duration));
+      // Smooth sine ease-in-out — silky start, steady mid-glide, soft stop
+      const eased = -(Math.cos(Math.PI * t) - 1) / 2;
+      const nextY = startY + delta * eased;
+
+      window.scrollTo({ top: nextY, behavior: 'instant' });
+
+      if (targetIdx >= 0) {
+        const progress = startIdx + (targetIdx - startIdx) * eased;
+        arcRailRef.current?.setProgress(progress);
+        wallRef.current?.setPlateProgress(progress, maxScroll > 0 ? nextY / maxScroll : 0, 0.5);
+      }
+
       if (t < 1) {
         scrollAnimRef.current = window.requestAnimationFrame(step);
       } else {
         scrollAnimRef.current = 0;
-        window.requestAnimationFrame(() => {
-          document.documentElement.style.scrollSnapType = '';
-        });
       }
     };
 
