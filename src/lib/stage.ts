@@ -130,8 +130,8 @@ void main() {
   // never leave black gaps on mobile or during transitions
   vec3 underA = texture2D(uColorA, uv).rgb;
   vec3 underB = texture2D(uColorB, uv).rgb;
-  vec3 underpaint = mix(underA, underB, smoothstep(0.0, 1.0, uMix)) * 0.78;
-  vec3 color = mix(base, underpaint, 0.92) + uAccent * (pool1 * 0.45 + pool2 * 0.35 + sheenGlow);
+  vec3 underpaint = mix(underA, underB, smoothstep(0.0, 1.0, uMix)) * 0.42;
+  vec3 color = mix(base, underpaint, 0.62) + uAccent * (pool1 * 0.45 + pool2 * 0.35 + sheenGlow);
 
   // Synced radial flash bloom behind the animated New Year 2027 firework bursts
   if (uFinale > 0.005) {
@@ -482,8 +482,8 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     }),
   });
 
-  // Finer, crisper mobile brushstrokes with fast 1-segment quads
-  const strokeCount = isSmallScreen ? 6800 : 20000;
+  // Dense, crisp small mobile brushstrokes with fast 1-segment quads
+  const strokeCount = isSmallScreen ? 10500 : 20000;
   const fireworkCount = isSmallScreen ? 480 : 1800;
   const strokeSegs = isSmallScreen ? 1 : 3;
   const mobileSizeBoost = isSmallScreen ? 0.78 : 1.0;
