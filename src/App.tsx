@@ -193,12 +193,15 @@ export function App() {
     const delta = targetY - startY;
     if (Math.abs(delta) < 2) return;
 
+    // On compact/touch screens use native compositor smooth scroll to avoid JS rAF scroll jitter
+    if (window.innerWidth < 1280) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
     // Always play a smooth eased scroll through the Kaigan brushstroke transition on click/arrow press
     document.documentElement.style.scrollSnapType = 'none';
-    const isCompact = window.innerWidth < 1280;
-    const duration = isCompact
-      ? Math.min(1050, Math.max(650, Math.abs(delta) * 0.55))
-      : Math.min(2600, Math.max(1700, Math.abs(delta) * 0.9));
+    const duration = Math.min(2600, Math.max(1700, Math.abs(delta) * 0.9));
     const startTime = performance.now();
 
     const step = (now: number) => {

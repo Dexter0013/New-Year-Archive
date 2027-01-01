@@ -590,8 +590,8 @@ export function mountWallStage(container: HTMLElement): StageHandle {
   };
 
   let lenis: Lenis | null = null;
-  if (!reducedMotion) {
-    // Native instant scroll responsiveness (no wheel lag); shader morphs smoothly behind it
+  if (!reducedMotion && !isSmallScreen) {
+    // Desktop only: native instant scroll on touch devices prevents Lenis + scroll-snap jitter
     lenis = new Lenis({
       smoothWheel: false,
     });
@@ -815,7 +815,7 @@ export function mountWallStage(container: HTMLElement): StageHandle {
 
     // Kaigan camera dolly along -Z + subtle sway + long-press 3D side orbit
     const go = -DOLLY_L * (activeMix < 1 ? mix(activeMix * activeMix * (3 - 2 * activeMix), activeMix, 0.25) : 1);
-    const q = reducedMotion ? 0 : 1;
+    const q = reducedMotion || isSmallScreen ? 0 : 1;
     const sx = (pointerX * 0.42 + Math.sin(elapsed * 0.23) * 0.16) * q;
     const sy = (pointerY * 0.24 + Math.sin(elapsed * 0.31 + 1) * 0.09) * q;
     const yaw = hold * 0.74 * holdDir;
@@ -844,9 +844,10 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     strokeUniforms.uAmbientTime.value = ambientTime;
     strokeUniforms.uFinale.value = finaleW;
     strokeUniforms.uMix.value = activeMix;
-    strokeUniforms.uSpin.value = isSmallScreen ? cfgA.spin * 0.45 : cfgA.spin;
-    strokeUniforms.uTurb.value = isSmallScreen ? cfgA.turb * 0.35 : cfgA.turb;
-    strokeUniforms.uVelocity.value = currentVelocity;
+    // Keep mobile transitions clean: calm staggered cross-dissolve & dolly with zero tornado scatter
+    strokeUniforms.uSpin.value = isSmallScreen ? 0 : cfgA.spin;
+    strokeUniforms.uTurb.value = isSmallScreen ? 0 : cfgA.turb;
+    strokeUniforms.uVelocity.value = isSmallScreen ? 0 : currentVelocity;
 
     renderer.render({ scene: backdropMesh });
     renderer.render({ scene: strokeMesh, clear: false });

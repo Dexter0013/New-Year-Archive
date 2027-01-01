@@ -307,12 +307,13 @@ void main() {
   // Incoming painting sits uL units deeper along -Z so camera dollies through it
   b.pos.z -= uL;
 
+  float chaos = clamp(abs(uSpin) + abs(uTurb), 0.0, 1.0);
   vec3 pos = mix(a.pos, b.pos, e);
   vec3 tang = normalize(mix(a.tang, b.tang, e) + vec3(0.0001));
-  float sLen = mix(a.len, b.len, e) * (1.0 + 0.5 * k);
+  float sLen = mix(a.len, b.len, e) * (1.0 + 0.5 * k * chaos);
   float sWid = mix(a.wid, b.wid, e);
   float sBend = mix(a.bend, b.bend, e);
-  float pres = max(mix(a.pres, b.pres, e), k * 0.78 * max(a.pres, b.pres));
+  float pres = max(mix(a.pres, b.pres, e), k * 0.78 * chaos * max(a.pres, b.pres));
   float glow = mix(a.glow, b.glow, e);
 
   // Swirling vortex + 3D sinusoidal curl turbulence at transition midpoint
