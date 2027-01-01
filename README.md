@@ -1,6 +1,7 @@
 # New-Year-Archive
 
-<img width="1501" height="676" alt="image" src="https://github.com/user-attachments/assets/6cfa0719-92da-4763-975a-00b08aca109a" />
+<img width="1498" height="688" alt="image" src="https://github.com/user-attachments/assets/f152181c-8ed9-48c2-a2aa-8eaeb579becb" />
+
 
 A mobile-first exhibition wall portfolio built with **Vite**, **React**, **TypeScript**, **OGL**, **Lenis**, **Tailwind CSS v4**, and **Lucide Icons**. It automatically curates project entries from GitHub repositories (merged with manual entries) and presents **one liquid-glass card per page** over bespoke, scroll-reactive procedural WebGL brushstroke paintings. <br>
 demo: https://new-year-archive.vercel.app/
