@@ -96,16 +96,18 @@ a {
   }
 }
 
-/* Refractive glass backdrop: lightweight on mobile, full SVG light-bending on desktop */
+/* Refractive glass backdrop: crisp zero-blur frosted glass on mobile for smooth 60fps transitions, full SVG light-bending on desktop */
 .glass-refract {
   position: absolute;
   inset: 0;
   z-index: -1;
   border-radius: inherit;
   pointer-events: none;
-  background: rgba(20, 28, 44, 0.18);
-  -webkit-backdrop-filter: blur(4px) saturate(138%) brightness(1.08);
-  backdrop-filter: blur(4px) saturate(138%) brightness(1.08);
+  background: linear-gradient(
+    145deg,
+    rgba(24, 34, 54, 0.42) 0%,
+    rgba(10, 16, 28, 0.52) 100%
+  );
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
