@@ -79,7 +79,10 @@ mat2 rot2(float a) {
 }
 
 float ss(float a, float b, float x) {
-  return smoothstep(a, b, x);
+  float d = b - a;
+  if (abs(d) < 0.00001) return step(a, x);
+  float t = clamp((x - a) / d, 0.0, 1.0);
+  return t * t * (3.0 - 2.0 * t);
 }
 
 // Map real camera distance (3.0..22.0) into normalized depth 0..1
@@ -229,7 +232,7 @@ PaintSample paintEdgeAI(vec2 p) {
     // 4. Shimmering perspective water reflecting the swirling sky orb & city lights
     float dd = 1.25 / (hz - p.y + 0.05);
     float d = clamp(dd, 2.8, 24.0);
-    float lg = log(dd) * 12.5;
+    float lg = log(max(dd, 1.0)) * 12.5;
     float w = noise(vec2(p.x * dd * 0.72, lg));
     float w2 = noise(vec2(p.x * dd * 1.65 + 3.7, lg * 2.0));
 
@@ -304,15 +307,15 @@ PaintSample paintWebGL(vec2 p) {
   vec2 ctr = vec2(0.08, 0.02);
   vec2 w = p - ctr;
   float r = length(w);
-  float th = atan(w.y, -w.x);
+  float th = r > 0.0001 ? atan(w.y, -w.x) : 0.0;
   float u = (th + 1.15) / 3.65;
   if (u > 0.0 && u < 1.0) {
-    float thick = mix(0.88, 0.04, pow(u, 1.32));
+    float thick = mix(0.88, 0.04, pow(max(u, 0.0001), 1.32));
     float ri = 0.44 - 0.08 * u;
     float cl = fbm(vec2(th * 6.5, r * 4.8));
     float claw = abs(fract(th * 5.0 + cl * 0.8) - 0.5) * 2.0;
     float foamIn = ss(0.32, 0.95, u);
-    float inner = ri - foamIn * 0.14 * pow(claw, 2.0) * (0.6 + cl);
+    float inner = ri - foamIn * 0.14 * (claw * claw) * (0.6 + cl);
     float outer = ri + thick * 0.95 + foamIn * 0.08 * claw * cl;
     float x = (r - inner) / max(outer - inner, 0.001);
 
@@ -653,7 +656,7 @@ PaintSample paintSystems(vec2 p) {
   // Back-to-front vertical bus columns / monolith towers
   for (int i = 0; i < 15; i++) {
     float fi = float(i);
-    float near = pow(fi / 14.0, 1.35);
+    float near = pow(max(fi / 14.0, 0.0001), 1.35);
     float cx = (hash11(fi * 31.7 + 2.0) - 0.5) * 3.0;
     float halfW = mix(0.045, 0.135, near) * (0.72 + 0.58 * hash11(fi * 19.3 + 5.0));
     float topY = mix(0.18, 0.95, hash11(fi * 13.1 + 9.0)) - (1.0 - near) * 0.25;
@@ -890,7 +893,7 @@ PaintSample paintNewYear(vec2 p) {
 
     vec2 q = p - ctr;
     float r = length(q);
-    float ang = atan(q.y, q.x);
+    float ang = r > 0.0001 ? atan(q.y, q.x) : 0.0;
     vec2 rad = q / max(r, 0.001);
 
     float rn = r / maxR;

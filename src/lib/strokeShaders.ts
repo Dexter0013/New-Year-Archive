@@ -51,7 +51,7 @@ void main() {
   float br = noise(vec2(u * 2.2 + s, v * 11.0 + s)) * 0.55
            + noise(vec2(u * 5.0 + s, v * 27.0)) * 0.45;
   float dry = smoothstep(0.45, 1.0, u) * (0.35 + 0.65 * hash11(row + 3.0));
-  float w = 0.86 * pow(clamp(u * 7.0, 0.0, 1.0), 0.45) * mix(1.0, 0.72, smoothstep(0.55, 1.0, u));
+  float w = 0.86 * pow(max(clamp(u * 7.0, 0.0, 1.0), 0.0001), 0.45) * mix(1.0, 0.72, smoothstep(0.55, 1.0, u));
   float edge = w - abs(v) - (noise(vec2(u * 9.0 + s, v * 3.0)) - 0.5) * 0.16;
   float end = (1.0 - u) * 6.0 - br * 3.2 * (0.4 + dry);
 
@@ -60,8 +60,8 @@ void main() {
           * smoothstep(0.0, 0.03, u)
           * mix(1.0, smoothstep(0.30, 0.52, br), dry * 0.85);
 
-  float ridge = smoothstep(0.26, 0.03, edge) * 0.55;
-  float h = (0.30 + 0.55 * br + ridge + 0.35 * smoothstep(0.14, 0.02, u) * smoothstep(0.0, 0.02, u))
+  float ridge = (1.0 - smoothstep(0.03, 0.26, edge)) * 0.55;
+  float h = (0.30 + 0.55 * br + ridge + 0.35 * (1.0 - smoothstep(0.02, 0.14, u)) * smoothstep(0.0, 0.02, u))
           * smoothstep(0.0, 0.10, edge);
   float mottle = noise(vec2(u * 1.5 + s, v * 7.0 + 3.0));
 
@@ -148,7 +148,7 @@ StrokeSample samplePainting(
 
   // Subtle living brush drift along the painting's flow tangent (exact Kaigan trick)
   float ph = fract(uTime * 0.095 * (0.6 + 0.8 * h.w) * motion + h.x);
-  float life = mix(1.0, smoothstep(0.0, 0.2, ph) * smoothstep(1.0, 0.8, ph), motion);
+  float life = mix(1.0, smoothstep(0.0, 0.2, ph) * (1.0 - smoothstep(0.8, 1.0, ph)), motion);
 
   float base = layer < 0.5 ? 0.24 : (layer < 1.5 ? 0.115 : 0.056);
   float zScale = layer < 0.5
@@ -276,7 +276,7 @@ void main() {
       fLen = (mix(0.28, 0.095, ep) * (0.78 + 0.52 * aSeed.z) * fd * uTan) / fFit;
       fWid = (mix(0.048, 0.028, ep) * (0.8 + 0.45 * aSeed.w) * fd * uTan) / fFit;
       float tw = 0.48 + 0.52 * sin(uAmbientTime * 13.0 + aSeed.z * 43.0 + aSeed.x * 29.0);
-      float fade = smoothstep(0.0, 0.04, ep) * smoothstep(1.0, 0.24, ep);
+      float fade = smoothstep(0.0, 0.04, ep) * (1.0 - smoothstep(0.24, 1.0, ep));
       fAlpha = fade * (ep > 0.48 ? tw : 1.0) * 0.98;
       sparkCol = mix(vec3(1.0, 0.98, 0.90), fCol, smoothstep(0.0, 0.24, ep));
     }

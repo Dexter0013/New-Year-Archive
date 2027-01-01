@@ -470,11 +470,11 @@ export function mountWallStage(container: HTMLElement): StageHandle {
   // Initial bake so textures exist before creating strokeMesh uniforms
   bakeAllScenes((container.clientWidth || window.innerWidth || 1) / (container.clientHeight || window.innerHeight || 1));
 
-  // Lean & crisp mobile stroke count (paired with NEAREST baking & 1:1 portrait uSize scaling)
-  const strokeCount = isSmallScreen ? 4200 : 20000;
-  const fireworkCount = isSmallScreen ? 360 : 1800;
+  // Balanced mobile brushstroke budget (full coverage with fast 1-segment quads)
+  const strokeCount = isSmallScreen ? 6800 : 20000;
+  const fireworkCount = isSmallScreen ? 480 : 1800;
   const strokeSegs = isSmallScreen ? 1 : 3;
-  const mobileSizeBoost = isSmallScreen ? 1.0 : 1.0;
+  const mobileSizeBoost = isSmallScreen ? 1.08 : 1.0;
   const strokeGeometry = createStrokeGeometry(gl, strokeCount, fireworkCount, strokeSegs);
 
   const strokeUniforms = {
@@ -567,8 +567,9 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     lastW = width;
     lastH = height;
 
-    const baseDpr = Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1.5 : 2);
-    const pxBudget = isSmallScreen || width < 768 ? 1.0e6 : 2.5e6;
+    const compactNow = isSmallScreen || width < 768;
+    const baseDpr = Math.min(window.devicePixelRatio || 1, compactNow ? 1.25 : 2);
+    const pxBudget = compactNow ? 0.85e6 : 2.5e6;
     const cap = Math.sqrt(pxBudget / Math.max(width * height * baseDpr * baseDpr, 1));
     renderer.dpr = Math.max(0.5, baseDpr * Math.min(1, cap) * dprScale);
 
@@ -577,8 +578,8 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     renderer.setSize(width, height);
     backdropUniforms.uResolution.value = [gl.drawingBufferWidth, gl.drawingBufferHeight];
     strokeUniforms.uAsp.value = asp;
-    // Scale strokes near 1:1 with portrait framing shrink so small-screen structures never smear
-    strokeUniforms.uSize.value = Math.pow(portraitScale, -0.92) * mobileSizeBoost;
+    // Balanced portrait scaling: keeps details crisp without patchy holes
+    strokeUniforms.uSize.value = Math.pow(portraitScale, -0.78) * mobileSizeBoost;
     writePerspective(projMatrix, asp, TAN, 0.1, 90);
 
     // Re-bake paintings only when aspect ratio changes noticeably
@@ -733,7 +734,7 @@ export function mountWallStage(container: HTMLElement): StageHandle {
       return;
     }
     const raw = (now - lastTime) / 1000;
-    const dt = clamp(raw, 0.001, 0.05);
+    const dt = clamp(raw, 0.001, 0.033);
     lastTime = now;
     ambientTime += dt;
     if (!reducedMotion) elapsed += dt;
@@ -784,9 +785,10 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     let sB = 4;
     let activeMix = 0;
 
+    const isCompact = isSmallScreen || asp < 0.85;
     if (stops.length > 0) {
-      // Smooth Kaigan glide: slightly brisker on small/touch screens without feeling abrupt
-      const morphRate = isSmallScreen ? 6.0 : 4.2;
+      // Smooth Kaigan glide; clamped dt prevents jump spikes on slower mobile frames
+      const morphRate = isCompact ? 5.2 : 4.2;
       const diff = targetIdx - currentIdx;
       currentIdx += diff * (1 - Math.exp(-dt * morphRate));
       if (Math.abs(diff) < 0.0008) currentIdx = targetIdx;
@@ -849,10 +851,12 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     strokeUniforms.uAmbientTime.value = ambientTime;
     strokeUniforms.uFinale.value = finaleW;
     strokeUniforms.uMix.value = activeMix;
-    // Keep mobile transitions clean: calm staggered cross-dissolve & dolly with zero tornado scatter
-    strokeUniforms.uSpin.value = isSmallScreen ? 0 : cfgA.spin;
-    strokeUniforms.uTurb.value = isSmallScreen ? 0 : cfgA.turb;
-    strokeUniforms.uVelocity.value = isSmallScreen ? 0 : currentVelocity;
+    // Calm staggered cross-dissolve on compact/portrait viewports (even if resized from desktop)
+    strokeUniforms.uSpin.value = isCompact ? 0 : cfgA.spin;
+    strokeUniforms.uTurb.value = isCompact ? 0 : cfgA.turb;
+    strokeUniforms.uVelocity.value = isCompact ? 0 : currentVelocity;
+    strokeUniforms.uAmbientAmp.value = isCompact ? 0 : 1;
+    backdropUniforms.uAmbientAmp.value = isCompact ? 0 : 1;
 
     renderer.render({ scene: backdropMesh });
     renderer.render({ scene: strokeMesh, clear: false });
