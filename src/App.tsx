@@ -208,9 +208,9 @@ export function App() {
 
     const step = (now: number) => {
       const t = Math.min(1, (now - startTime) / duration);
-      // Soft ease-in-out cubic for gentle takeoff and silky braking with no end snap
-      const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-      window.scrollTo({ top: Math.round(startY + delta * eased), behavior: 'instant' });
+    // Soft ease-in-out cubic without Math.round so Retina/high-DPI screens scroll silky smooth
+    const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    window.scrollTo({ top: startY + delta * eased, behavior: 'instant' });
       if (t < 1) {
         scrollAnimRef.current = window.requestAnimationFrame(step);
       } else {
@@ -396,7 +396,7 @@ export function App() {
           <section
             key={HERO_ID}
             data-entry-id={HERO_ID}
-            className="relative min-h-[100svh] snap-center snap-always xl:min-h-[120svh]"
+            className="relative min-h-[100svh] snap-center xl:min-h-[120svh]"
           >
             <div className="flex min-h-[100svh] flex-col items-center justify-center px-3 pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))] pb-[max(2rem,env(safe-area-inset-bottom))] text-center sm:px-8 xl:sticky xl:top-0">
               <div className="relative flex w-full max-w-7xl flex-col items-center px-1 py-6 sm:px-8 sm:py-10">
@@ -444,7 +444,7 @@ export function App() {
             <section
               key={entry.id}
               data-entry-id={entry.id}
-              className="relative min-h-[100svh] snap-center snap-always xl:min-h-[145svh]"
+              className="relative min-h-[100svh] snap-center xl:min-h-[145svh]"
             >
               <div className="flex min-h-[100svh] items-center justify-center px-4 pt-20 pb-[max(7rem,calc(env(safe-area-inset-bottom)+6.5rem))] sm:px-5 xl:sticky xl:top-0 xl:py-20">
                 <article
@@ -553,7 +553,7 @@ export function App() {
           <section
             key={FINALE_ID}
             data-entry-id={FINALE_ID}
-            className="relative min-h-[100svh] snap-center snap-always xl:min-h-[145svh]"
+            className="relative min-h-[100svh] snap-center xl:min-h-[145svh]"
           >
             <div className="flex min-h-[100svh] items-center justify-center px-4 pt-20 pb-[max(7rem,calc(env(safe-area-inset-bottom)+6.5rem))] sm:px-5 xl:sticky xl:top-0 xl:py-20">
               <article

@@ -750,10 +750,11 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     ambientTime += dt;
     if (!reducedMotion) elapsed += dt;
 
-    // Adaptive resolution scaler: react faster on small/mobile screens
+    // Adaptive resolution scaler: never trigger a resize flash mid-transition
+    const isTransitioning = stops.length > 0 && Math.abs(targetIdx - currentIdx) > 0.02;
     const warmup = isSmallScreen ? 45 : 90;
     const frameBudget = isSmallScreen ? 0.024 : 0.026;
-    if (raw < 0.2 && ++seenFrames > 20) {
+    if (!isTransitioning && raw < 0.2 && ++seenFrames > 20) {
       slowFrame = mix(slowFrame, raw, 0.06);
       if (seenFrames > warmup && slowFrame > frameBudget && dprScale > 0.55) {
         dprScale = Math.max(0.55, dprScale * 0.85);
@@ -798,8 +799,8 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     let activeMix = 0;
 
     if (stops.length > 0) {
-      // Compact/mobile screens: brisk yet smooth morph so fast swipes stay clean without snapping
-      const morphRate = isCompact ? 8.5 : 4.2;
+      // Match Kaigan's smooth 4.2 rate on all screens so 30fps mobile frames never jump ~25% at once
+      const morphRate = 4.2;
       const diff = targetIdx - currentIdx;
       currentIdx += diff * (1 - Math.exp(-dt * morphRate));
       if (Math.abs(diff) < 0.0008) currentIdx = targetIdx;
