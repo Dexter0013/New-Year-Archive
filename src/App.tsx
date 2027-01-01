@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpRight, Code2, Star } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpRight, Code2, FolderGit2, GitCommitHorizontal, Star } from 'lucide-react';
 import { ArcListRail, type ArcListRailHandle } from './components/ArcListRail';
 import { mountWallStage, type StageHandle } from './lib/stage';
+
+export interface ArchiveStats {
+  year: number;
+  commits: number;
+  reposCreated: number;
+  totalContributions?: number;
+}
 
 export interface ArchiveEntry {
   id: string;
@@ -42,6 +49,7 @@ export function App() {
   const wallRef = useRef<StageHandle | null>(null);
   const arcRailRef = useRef<ArcListRailHandle | null>(null);
   const [entries, setEntries] = useState<ArchiveEntry[]>([]);
+  const [stats, setStats] = useState<ArchiveStats | null>(null);
   const [activeId, setActiveId] = useState<string | null>(HERO_ID);
   const [error, setError] = useState<string | null>(null);
 
@@ -82,6 +90,15 @@ export function App() {
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load archive');
+      });
+
+    fetch(`${import.meta.env.BASE_URL}stats.json`)
+      .then((res) => (res.ok ? (res.json() as Promise<ArchiveStats>) : null))
+      .then((data) => {
+        if (!cancelled && data) setStats(data);
+      })
+      .catch(() => {
+        // Optional stats — silently omit if missing
       });
 
     return () => {
@@ -480,6 +497,30 @@ export function App() {
                   A year of Edge AI, WebGL shaders, AI/ML, and web engineering, branching out over
                   living procedural brushstrokes.
                 </p>
+
+                {stats && (
+                  <div className="mt-6 inline-grid grid-cols-2 items-center divide-x divide-teal-200/20 rounded-2xl border border-teal-200/25 bg-[#041418]/75 font-mono text-teal-50 shadow-md sm:inline-flex sm:grid-cols-none sm:items-center sm:gap-x-6 sm:divide-x-0 sm:rounded-full sm:px-6 sm:py-2.5 sm:text-[13px]">
+                    <div className="flex flex-col items-center gap-0.5 px-5 py-2.5 sm:flex-row sm:gap-2 sm:p-0">
+                      <span className="inline-flex items-center gap-1.5 text-base font-semibold tabular-nums text-white sm:text-[13px]">
+                        <GitCommitHorizontal className="h-4 w-4 text-[#14f1d9]" aria-hidden="true" />
+                        {stats.commits.toLocaleString()}
+                      </span>
+                      <span className="text-[11px] uppercase tracking-wider text-teal-100/75 sm:text-[13px] sm:normal-case sm:tracking-normal sm:text-teal-100/80">
+                        commits · {stats.year}
+                      </span>
+                    </div>
+                    <span className="hidden h-3.5 w-px bg-teal-200/25 sm:inline-block" aria-hidden="true" />
+                    <div className="flex flex-col items-center gap-0.5 px-5 py-2.5 sm:flex-row sm:gap-2 sm:p-0">
+                      <span className="inline-flex items-center gap-1.5 text-base font-semibold tabular-nums text-white sm:text-[13px]">
+                        <FolderGit2 className="h-4 w-4 text-[#14f1d9]" aria-hidden="true" />
+                        {stats.reposCreated.toLocaleString()}
+                      </span>
+                      <span className="text-[11px] uppercase tracking-wider text-teal-100/75 sm:text-[13px] sm:normal-case sm:tracking-normal sm:text-teal-100/80">
+                        repos created
+                      </span>
+                    </div>
+                  </div>
+                )}
 
                 <div className="mt-7 flex flex-wrap items-center justify-center gap-3 sm:mt-8">
                   <button

@@ -6,7 +6,7 @@
     "domain": "Edge AI",
     "accentColor": "#22d3ee",
     "summary": "Four-tier SDN architecture using emlearn C decision trees on ESP32/Raspberry Pi with Ryu OpenFlow 1.3 mitigation.",
-    "url": "https://github.com/Dexter0013/Reports-Over-the-4-years-of-B.Tech-CSE",
+    "url": "",
     "repo": "https://github.com/Dexter0013",
     "tags": [
       "TinyML",

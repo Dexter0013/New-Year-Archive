@@ -3,6 +3,7 @@ import path from 'node:path';
 
 const USERNAME = 'Dexter0013';
 const TOPIC_FILTER = 'archive';
+const STATS_YEAR = 2026;
 const TOKEN = process.env.GITHUB_TOKEN;
 
 const DOMAIN_COLORS = {
@@ -22,10 +23,21 @@ function inferDomain(repo) {
   return 'Web';
 }
 
-async function fetchRepos() {
+async function fetchGitHubData() {
+  const from = `${STATS_YEAR}-01-01T00:00:00Z`;
+  const to = `${STATS_YEAR}-12-31T23:59:59Z`;
+
   const query = `
-    query($login: String!) {
+    query($login: String!, $from: DateTime!, $to: DateTime!) {
       user(login: $login) {
+        contributionsCollection(from: $from, to: $to) {
+          totalCommitContributions
+          restrictedContributionsCount
+          totalRepositoryContributions
+          contributionCalendar {
+            totalContributions
+          }
+        }
         repositories(first: 50, orderBy: { field: PUSHED_AT, direction: DESC }, privacy: PUBLIC) {
           nodes {
             id
@@ -33,6 +45,7 @@ async function fetchRepos() {
             description
             url
             homepageUrl
+            createdAt
             pushedAt
             stargazerCount
             primaryLanguage { name }
@@ -51,14 +64,29 @@ async function fetchRepos() {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${TOKEN}`,
     },
-    body: JSON.stringify({ query, variables: { login: USERNAME } }),
+    body: JSON.stringify({ query, variables: { login: USERNAME, from, to } }),
   });
 
   if (!res.ok) throw new Error(`GitHub GraphQL error: ${res.status} ${await res.text()}`);
   const json = await res.json();
   if (json.errors) throw new Error(JSON.stringify(json.errors));
 
-  return json.data.user.repositories.nodes
+  const user = json.data.user;
+  const cc = user.contributionsCollection;
+  const publicReposCreatedInYear = user.repositories.nodes.filter(
+    (repo) => new Date(repo.createdAt).getUTCFullYear() === STATS_YEAR,
+  ).length;
+
+  const stats = {
+    year: STATS_YEAR,
+    commits: (cc.totalCommitContributions ?? 0) + (cc.restrictedContributionsCount ?? 0),
+    publicCommits: cc.totalCommitContributions ?? 0,
+    reposCreated: Math.max(cc.totalRepositoryContributions ?? 0, publicReposCreatedInYear),
+    totalContributions: cc.contributionCalendar?.totalContributions ?? 0,
+    updatedAt: new Date().toISOString(),
+  };
+
+  const repos = user.repositories.nodes
     .filter((repo) => {
       if (!TOPIC_FILTER) return true;
       return repo.repositoryTopics.nodes.some((n) => n.topic.name === TOPIC_FILTER);
@@ -84,17 +112,37 @@ async function fetchRepos() {
         tags: [...new Set(tags)].slice(0, 5),
       };
     });
+
+  return { repos, stats };
 }
 
 async function run() {
   const manualRaw = await fs.readFile(path.resolve('manual-entries.json'), 'utf8').catch(() => '[]');
   const manualEntries = JSON.parse(manualRaw);
-  const githubEntries = TOKEN ? await fetchRepos() : [];
+
+  let githubEntries = [];
+  let stats = null;
+
+  if (TOKEN) {
+    const result = await fetchGitHubData();
+    githubEntries = result.repos;
+    stats = result.stats;
+  }
+
   const merged = [...manualEntries, ...githubEntries].sort((a, b) => b.year - a.year);
 
   await fs.mkdir(path.resolve('public'), { recursive: true });
   await fs.writeFile(path.resolve('public/archive.json'), JSON.stringify(merged, null, 2));
   console.log(`Wrote ${merged.length} entries to public/archive.json`);
+
+  if (stats) {
+    await fs.writeFile(path.resolve('public/stats.json'), JSON.stringify(stats, null, 2));
+    console.log(
+      `Wrote ${STATS_YEAR} stats to public/stats.json (${stats.commits} commits, ${stats.reposCreated} repos created)`,
+    );
+  } else {
+    console.log('Skipped public/stats.json (no GITHUB_TOKEN set)');
+  }
 }
 
 run().catch((err) => {

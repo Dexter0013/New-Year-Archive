@@ -20,10 +20,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/sync-archive.mjs
-      - name: Commit updated archive.json
+      - name: Commit updated archive and stats
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add public/archive.json
-          git diff --staged --quiet || git commit -m "chore: sync archive.json"
+          git add public/archive.json public/stats.json
+          git diff --staged --quiet || git commit -m "chore: sync archive.json & stats.json"
           git push
