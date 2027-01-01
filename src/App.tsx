@@ -344,28 +344,77 @@ export function App() {
         <defs>
           <filter
             id="liquid-glass-refract"
-            x="-10%"
-            y="-10%"
-            width="120%"
-            height="120%"
+            x="-6%"
+            y="-6%"
+            width="112%"
+            height="112%"
             filterUnits="objectBoundingBox"
             colorInterpolationFilters="sRGB"
           >
             <feTurbulence
               type="fractalNoise"
-              baseFrequency="0.012 0.018"
-              numOctaves="2"
+              baseFrequency="0.011 0.020"
+              numOctaves="3"
               seed="7"
               result="noise"
-            />
-            <feGaussianBlur in="noise" stdDeviation="2.2" result="softNoise" />
+            >
+              <animate
+                attributeName="baseFrequency"
+                values="0.011 0.020;0.014 0.024;0.011 0.020"
+                dur="18s"
+                calcMode="linear"
+                repeatCount="indefinite"
+              />
+            </feTurbulence>
+            <feOffset in="noise" dx="0" dy="0" result="shiftedNoise">
+              <animate
+                attributeName="dx"
+                values="-8;8;-8"
+                dur="16s"
+                repeatCount="indefinite"
+              />
+              <animate
+                attributeName="dy"
+                values="-4;4;-4"
+                dur="20s"
+                repeatCount="indefinite"
+              />
+            </feOffset>
+            {/* Fine secondary layer creating small random water ripples over the slow swell */}
+            <feTurbulence
+              type="turbulence"
+              baseFrequency="0.055 0.075"
+              numOctaves="2"
+              seed="23"
+              result="ripples"
+            >
+              <animate
+                attributeName="seed"
+                values="23;29;37;41;23"
+                dur="11s"
+                calcMode="discrete"
+                repeatCount="indefinite"
+              />
+              <animate
+                attributeName="baseFrequency"
+                values="0.055 0.075;0.068 0.088;0.052 0.070;0.055 0.075"
+                dur="13s"
+                repeatCount="indefinite"
+              />
+            </feTurbulence>
+            <feGaussianBlur in="ripples" stdDeviation="1.4" result="softRipples" />
+            <feGaussianBlur in="shiftedNoise" stdDeviation="1.8" result="softNoise" />
+            <feBlend in="softNoise" in2="softRipples" mode="overlay" result="combinedNoise" />
             <feDisplacementMap
               in="SourceGraphic"
-              in2="softNoise"
-              scale="28"
+              in2="combinedNoise"
+              scale="56"
               xChannelSelector="R"
               yChannelSelector="G"
+              result="warped"
             />
+            {/* Slow silver-tinted motion blur + soft depth-of-field falloff */}
+            <feGaussianBlur in="warped" stdDeviation="4.2 1.8" />
           </filter>
         </defs>
       </svg>
@@ -619,7 +668,13 @@ export function App() {
 
                   <h2 className="plate-heading mt-6 text-3xl font-bold tracking-[-0.025em] text-white sm:text-4xl md:text-[2.75rem]">
                     Happy New Year{' '}
-                    <span className="bg-gradient-to-r from-amber-200 via-amber-400 to-rose-300 bg-clip-text text-transparent">
+                    <span
+                      className="font-extrabold"
+                      style={{
+                        color: '#fef08a',
+                        textShadow: '0 2px 14px rgba(0, 0, 0, 0.65), 0 0 24px rgba(254, 240, 138, 0.6)',
+                      }}
+                    >
                       2027
                     </span>
                   </h2>

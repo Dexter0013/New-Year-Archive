@@ -83,31 +83,31 @@ a {
     will-change: transform, opacity;
     background: linear-gradient(
       145deg,
-      rgba(28, 38, 60, 0.46) 0%,
-      rgba(12, 18, 32, 0.50) 55%,
-      rgba(22, 32, 52, 0.44) 100%
+      rgba(22, 32, 52, 0.36) 0%,
+      rgba(9, 14, 26, 0.44) 56%,
+      rgba(16, 24, 42, 0.34) 100%
     );
-    border: 1px solid rgba(255, 255, 255, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.28);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.44),
-      inset 1px 0 0 rgba(255, 255, 255, 0.22),
-      inset 0 -1px 0 rgba(255, 255, 255, 0.12),
-      inset -1px 0 0 rgba(255, 255, 255, 0.08),
-      0 28px 72px -24px rgba(0, 0, 0, 0.85),
-      0 0 0 0.5px rgba(255, 255, 255, 0.14);
+      inset 0 1px 0 rgba(236, 242, 248, 0.62),
+      inset 1px 0 0 rgba(214, 224, 236, 0.34),
+      inset 0 -1px 0 rgba(203, 213, 225, 0.20),
+      inset -1px 0 0 rgba(203, 213, 225, 0.14),
+      0 38px 96px -20px rgba(0, 0, 0, 0.90),
+      0 0 0 0.5px rgba(226, 232, 240, 0.22);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.44),
-      inset 1px 0 0 rgba(255, 255, 255, 0.22),
-      inset 0 -1px 0 rgba(255, 255, 255, 0.12),
-      inset -1px 0 0 rgba(255, 255, 255, 0.08),
-      inset 0 0 46px -14px color-mix(in srgb, var(--plate-accent, #38bdf8) 52%, transparent),
-      0 28px 72px -24px rgba(0, 0, 0, 0.85),
-      0 0 0 0.5px rgba(255, 255, 255, 0.14);
+      inset 0 1px 0 rgba(236, 242, 248, 0.62),
+      inset 1px 0 0 rgba(214, 224, 236, 0.34),
+      inset 0 -1px 0 rgba(203, 213, 225, 0.20),
+      inset -1px 0 0 rgba(203, 213, 225, 0.14),
+      inset 0 -14px 48px -16px color-mix(in srgb, var(--plate-accent, #38bdf8) 46%, rgba(203, 213, 225, 0.28)),
+      0 38px 96px -20px rgba(0, 0, 0, 0.90),
+      0 0 0 0.5px rgba(226, 232, 240, 0.22);
     transition: border-color 220ms ease, opacity 220ms ease;
   }
 }
 
-/* Refractive glass backdrop: crisp zero-blur frosted glass on mobile for smooth 60fps transitions, full SVG light-bending on desktop */
+/* Refractive silver glass backdrop with slow motion blur & depth of field */
 .glass-refract {
   position: absolute;
   inset: 0;
@@ -116,27 +116,35 @@ a {
   pointer-events: none;
   background: linear-gradient(
     145deg,
-    rgba(24, 34, 54, 0.42) 0%,
-    rgba(10, 16, 28, 0.52) 100%
+    rgba(220, 228, 238, 0.10) 0%,
+    rgba(148, 163, 184, 0.08) 50%,
+    rgba(15, 23, 42, 0.34) 100%
   );
+  -webkit-backdrop-filter: blur(5px) saturate(68%) brightness(1.08);
+  backdrop-filter: blur(5px) saturate(68%) brightness(1.08);
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass-refract {
-    background: rgba(12, 18, 32, 0.72);
+    background: rgba(18, 24, 38, 0.72);
   }
 }
 
 @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
   .glass-refract {
-    background: transparent;
-    -webkit-backdrop-filter: blur(10px) saturate(165%) brightness(1.14);
-    backdrop-filter: blur(10px) saturate(165%) brightness(1.14);
+    background: linear-gradient(
+      145deg,
+      rgba(226, 232, 240, 0.10) 0%,
+      rgba(148, 163, 184, 0.06) 55%,
+      rgba(15, 23, 42, 0.18) 100%
+    );
+    -webkit-backdrop-filter: blur(12px) saturate(64%) brightness(1.12) contrast(1.06);
+    backdrop-filter: blur(12px) saturate(64%) brightness(1.12) contrast(1.06);
   }
 
   @supports (backdrop-filter: url(#liquid-glass-refract)) {
     .glass-refract {
-      backdrop-filter: blur(2.5px) saturate(168%) brightness(1.16) url(#liquid-glass-refract);
+      backdrop-filter: url(#liquid-glass-refract) saturate(62%) brightness(1.12) contrast(1.06);
     }
   }
 }
@@ -180,10 +188,14 @@ a {
   }
 }
 
-/* Crisp legibility lifts over bright liquid-glass refraction (zero JS compute) */
+/* Crisp legibility lifts over wavy liquid-glass refraction (zero JS compute) */
 .plate-heading {
   font-family: var(--font-display);
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.78), 0 1px 3px rgba(0, 0, 0, 0.82);
+}
+
+.plate-copy {
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.78), 0 1px 2px rgba(0, 0, 0, 0.72);
 }
 
 /* Crisp cyberpunk 3D light-bending display title (zero liquid glitch, zero backdrop halo) */
