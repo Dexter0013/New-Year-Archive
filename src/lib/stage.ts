@@ -313,7 +313,7 @@ export function mountWallStage(container: HTMLElement): StageHandle {
   const isSmallScreen = window.innerWidth < 768 || !finePointer;
 
   const renderer = new Renderer({
-    dpr: Math.min(window.devicePixelRatio || 1, isSmallScreen ? 0.9 : 2),
+    dpr: Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1.5 : 2),
     alpha: false,
     antialias: false,
     powerPreference: 'high-performance',
@@ -383,7 +383,7 @@ export function mountWallStage(container: HTMLElement): StageHandle {
 
   const bakeAllScenes = (aspect: number) => {
     const safeAsp = Math.max(aspect, 0.25);
-    const bakeArea = isSmallScreen ? 52000 : 260000;
+    const bakeArea = isSmallScreen ? 110000 : 260000;
     const bh = Math.round(Math.sqrt(bakeArea / safeAsp));
     const bw = Math.max(64, Math.round(bh * safeAsp));
     const safeBh = Math.max(64, bh);
@@ -465,11 +465,11 @@ export function mountWallStage(container: HTMLElement): StageHandle {
   // Initial bake so textures exist before creating strokeMesh uniforms
   bakeAllScenes((container.clientWidth || window.innerWidth || 1) / (container.clientHeight || window.innerHeight || 1));
 
-  // Scale stroke density & triangle count aggressively down on small/touch screens with size boost for fullness
-  const strokeCount = isSmallScreen ? 3200 : 20000;
-  const fireworkCount = isSmallScreen ? 360 : 1800;
+  // Kaigan-balanced mobile density: crisp strokes + low triangle count (1 segment on touch)
+  const strokeCount = isSmallScreen ? 5600 : 20000;
+  const fireworkCount = isSmallScreen ? 640 : 1800;
   const strokeSegs = isSmallScreen ? 1 : 3;
-  const mobileSizeBoost = isSmallScreen ? 1.72 : 1.0;
+  const mobileSizeBoost = isSmallScreen ? 1.32 : 1.0;
   const strokeGeometry = createStrokeGeometry(gl, strokeCount, fireworkCount, strokeSegs);
 
   const strokeUniforms = {
@@ -554,12 +554,15 @@ export function mountWallStage(container: HTMLElement): StageHandle {
   const resize = (force = false) => {
     const width = container.clientWidth || window.innerWidth || 1;
     const height = container.clientHeight || window.innerHeight || 1;
-    if (!force && width === lastW && height === lastH) return;
+    // Match Kaigan's lvh strategy: ignore mobile URL-bar height-only jitter so scrolling never rebuilds/flashes
+    if (!force && width === lastW && (height === lastH || (isSmallScreen && Math.abs(height - lastH) < 120))) {
+      return;
+    }
     lastW = width;
     lastH = height;
 
-    const baseDpr = Math.min(window.devicePixelRatio || 1, isSmallScreen ? 0.9 : 2);
-    const pxBudget = isSmallScreen || width < 768 ? 0.36e6 : 2.5e6;
+    const baseDpr = Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1.5 : 2);
+    const pxBudget = isSmallScreen || width < 768 ? 1.0e6 : 2.5e6;
     const cap = Math.sqrt(pxBudget / Math.max(width * height * baseDpr * baseDpr, 1));
     renderer.dpr = Math.max(0.5, baseDpr * Math.min(1, cap) * dprScale);
 
@@ -775,8 +778,8 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     let activeMix = 0;
 
     if (stops.length > 0) {
-      // Glide faster on small/touch screens so transitions settle briskly after swipes; exact Kaigan 4.2 on desktop
-      const morphRate = isSmallScreen ? 7.2 : 4.2;
+      // Smooth Kaigan glide: slightly brisker on small/touch screens without feeling abrupt
+      const morphRate = isSmallScreen ? 6.0 : 4.2;
       const diff = targetIdx - currentIdx;
       currentIdx += diff * (1 - Math.exp(-dt * morphRate));
       if (Math.abs(diff) < 0.0008) currentIdx = targetIdx;

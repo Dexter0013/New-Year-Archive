@@ -19,7 +19,8 @@
 
 html {
   scroll-snap-type: y proximity;
-  overscroll-behavior-y: none;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
 }
 
 @media (max-width: 1279px), (pointer: coarse) {
@@ -32,7 +33,7 @@ body {
   margin: 0;
   background-color: #06080e;
   overflow-x: clip;
-  overscroll-behavior-y: none;
+  overscroll-behavior: none;
 }
 
 button,
@@ -43,9 +44,17 @@ a {
 
 .wall-stage {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100vh;
+  height: 100lvh;
   z-index: 0;
   pointer-events: none;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .wall-stage canvas {
