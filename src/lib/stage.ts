@@ -92,10 +92,6 @@ uniform float uScroll;
 uniform float uVelocity;
 uniform float uFocusY;
 uniform float uFinale;
-uniform sampler2D uColorA;
-uniform sampler2D uColorB;
-uniform float uMix;
-uniform float uMobileDirect;
 
 varying vec2 vUv;
 
@@ -125,26 +121,6 @@ void main() {
 
   vec3 base = vec3(0.0235, 0.0314, 0.0549); // #06080e
   vec3 color = base + uAccent * (pool1 + pool2 + sheenGlow);
-
-  // Mobile/touch crisp direct painting path: zero holes, zero smearing, 60fps single-quad cross-dissolve
-  if (uMobileDirect > 0.5) {
-    vec2 wUv = uv;
-    wUv.x += sin(uv.y * 5.0 + uTime * 0.45) * 0.003;
-    wUv.y += cos(uv.x * 4.0 - uTime * 0.36) * 0.0025;
-    wUv = clamp(wUv, vec2(0.002), vec2(0.998));
-    // Smooth zoom-offset during transition for a gentle Kaigan-style depth glide
-    float m = smoothstep(0.0, 1.0, uMix);
-    vec2 uvA = (wUv - 0.5) * (1.0 - 0.04 * m) + 0.5;
-    vec2 uvB = (wUv - 0.5) * (1.04 - 0.04 * m) + 0.5;
-    vec3 colA = texture2D(uColorA, clamp(uvA, 0.002, 0.998)).rgb;
-    vec3 colB = texture2D(uColorB, clamp(uvB, 0.002, 0.998)).rgb;
-    color = mix(colA, colB, m);
-    // Subtle traveling diagonal shine wave across all mobile screens
-    float mWave = 0.5 + 0.5 * sin(uv.x * 3.0 + uv.y * 2.0 - uTime * 0.42);
-    float mW2 = mWave * mWave;
-    color += (color * 0.20 + uAccent * 0.08) * (mW2 * mW2 * 0.35);
-    color = mix(color, color + uAccent * sheenGlow, 0.65);
-  }
 
   // Synced radial flash bloom behind the animated New Year 2027 firework bursts
   if (uFinale > 0.005) {
@@ -407,7 +383,7 @@ export function mountWallStage(container: HTMLElement): StageHandle {
 
   const bakeAllScenes = (aspect: number) => {
     const safeAsp = Math.max(aspect, 0.25);
-    const bakeArea = isSmallScreen ? 200000 : 260000;
+    const bakeArea = isSmallScreen ? 130000 : 260000;
     const bh = Math.round(Math.sqrt(bakeArea / safeAsp));
     const bw = Math.max(64, Math.round(bh * safeAsp));
     const safeBh = Math.max(64, bh);
@@ -420,8 +396,8 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     paintPairs = [];
     bakeUniforms.uAsp.value = aspect;
     for (let s = 0; s < SCENE_COUNT; s++) {
-      // LINEAR on color for razor-sharp anti-aliased mobile paintings; NEAREST on flow so desktop depth/tangents never smear
-      const color = makeBakeTarget(bw, safeBh, gl.LINEAR);
+      // Match Kaigan: NEAREST filtering prevents linear blending from smearing depth, flow & edges
+      const color = makeBakeTarget(bw, safeBh, gl.NEAREST);
       const flow = makeBakeTarget(bw, safeBh, gl.NEAREST);
       bakeUniforms.uScene.value = s;
       bakeUniforms.uMode.value = 0;
@@ -466,9 +442,6 @@ export function mountWallStage(container: HTMLElement): StageHandle {
   writeLookAt(viewMatrix, 0, 0, 0, 0, 0, -PIVOT);
   writePerspective(projMatrix, 1, TAN, 0.1, 90);
 
-  // Initial bake so textures exist before creating backdrop/stroke uniforms
-  bakeAllScenes((container.clientWidth || window.innerWidth || 1) / (container.clientHeight || window.innerHeight || 1));
-
   const backdropUniforms = {
     uTime: { value: 0 },
     uResolution: { value: [1, 1] },
@@ -477,10 +450,6 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     uVelocity: { value: 0 },
     uFocusY: { value: 0.4 },
     uFinale: { value: 0 },
-    uColorA: { value: paintPairs[4].color.texture },
-    uColorB: { value: paintPairs[4].color.texture },
-    uMix: { value: 0 },
-    uMobileDirect: { value: isSmallScreen ? 1 : 0 },
   };
 
   const backdropMesh = new Mesh(gl, {
@@ -494,12 +463,14 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     }),
   });
 
-  // Mobile uses crisp 1-quad direct paintings + firework sparks only (0 background stroke mess)
-  // Desktop keeps full 20,000-stroke Kaigan brushstroke engine untouched
-  const strokeCount = isSmallScreen ? 0 : 20000;
-  const fireworkCount = isSmallScreen ? 420 : 1800;
+  // Initial bake so textures exist before creating strokeMesh uniforms
+  bakeAllScenes((container.clientWidth || window.innerWidth || 1) / (container.clientHeight || window.innerHeight || 1));
+
+  // Lean & crisp mobile stroke count (paired with NEAREST baking & 1:1 portrait uSize scaling)
+  const strokeCount = isSmallScreen ? 4200 : 20000;
+  const fireworkCount = isSmallScreen ? 360 : 1800;
   const strokeSegs = isSmallScreen ? 1 : 3;
-  const mobileSizeBoost = 1.0;
+  const mobileSizeBoost = isSmallScreen ? 1.0 : 1.0;
   const strokeGeometry = createStrokeGeometry(gl, strokeCount, fireworkCount, strokeSegs);
 
   const strokeUniforms = {
@@ -860,9 +831,6 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     backdropUniforms.uScroll.value = currentScroll;
     backdropUniforms.uVelocity.value = currentVelocity;
     backdropUniforms.uFocusY.value = currentFocusY;
-    backdropUniforms.uColorA.value = pairA.color.texture;
-    backdropUniforms.uColorB.value = pairB.color.texture;
-    backdropUniforms.uMix.value = activeMix;
     const finaleW = mix(sA === 5 ? 1 : 0, sB === 5 ? 1 : 0, ss(0.15, 0.85, activeMix));
     backdropUniforms.uFinale.value = finaleW;
 
@@ -882,10 +850,7 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     strokeUniforms.uVelocity.value = isSmallScreen ? 0 : currentVelocity;
 
     renderer.render({ scene: backdropMesh });
-    // On mobile, only invoke strokeMesh for live New Year 2027 firework sparks
-    if (!isSmallScreen || finaleW > 0.005) {
-      renderer.render({ scene: strokeMesh, clear: false });
-    }
+    renderer.render({ scene: strokeMesh, clear: false });
   };
 
   rafId = window.requestAnimationFrame(tick);
