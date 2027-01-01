@@ -949,6 +949,168 @@ PaintSample paintNewYear(vec2 p) {
   return o;
 }
 
+/* -------------------------------------------------------------------------
+ * 6 — Home Hero (#14f1d9 electric turquoise): Neon Canyon Alley
+ * Kaigan-style procedural interpretation of the front-page reference image:
+ * towering dark teal buildings lined with glowing vertical neon signboards,
+ * luminous turquoise sky beams down the vanishing canyon, wet reflective street
+ * with converging lane lines & headlight streaks, and a lone hooded walker.
+ * ------------------------------------------------------------------------- */
+PaintSample paintHome(vec2 p) {
+  PaintSample o;
+  o.a = 1.0;
+  o.g = 0.0;
+
+  vec2 vp = vec2(0.0, -0.14); // central vanishing point
+  vec2 d = p - vp;
+  float n = fbm(p * vec2(2.2, 3.0) + 1.7);
+  float n2 = fbm(p * 6.0 - 2.3);
+
+  vec3 abyss = vec3(0.012, 0.048, 0.062);
+  vec3 wallMid = vec3(0.032, 0.145, 0.168);
+  vec3 turq = vec3(0.078, 0.945, 0.851);     // #14f1d9
+  vec3 iceMint = vec3(0.76, 1.0, 0.96);
+  vec3 creamSign = vec3(1.0, 0.94, 0.76);
+
+  // 1. Luminous misty turquoise canyon core plunging straight down center
+  float canyonW = abs(p.x) / max(0.32 + 0.55 * ss(-0.18, 0.95, p.y), 0.25);
+  float coreGlow = exp(-(p.x * p.x) * 4.8) * ss(-0.62, 0.18, p.y);
+  float horizonMist = exp(-((p.y + 0.12) * (p.y + 0.12)) * 12.0) * exp(-(p.x * p.x) * 2.2);
+
+  vec3 c = mix(abyss, vec3(0.035, 0.34, 0.36), coreGlow * 0.95);
+  c = mix(c, turq * 0.96, exp(-(p.x * p.x) * 14.0) * ss(-0.26, 0.82, p.y) * (0.65 + 0.35 * n));
+  c = mix(c, iceMint, horizonMist * 0.92);
+
+  // Iconic vertical turquoise light streaks dropping down the canyon gap
+  float vStreak1 = exp(-((p.x - 0.065) * (p.x - 0.065)) * 1800.0) * ss(-0.20, 0.88, p.y);
+  float vStreak2 = exp(-((p.x + 0.045) * (p.x + 0.045)) * 1100.0) * ss(-0.16, 0.92, p.y);
+  float vStreak3 = exp(-((p.x - 0.16) * (p.x - 0.16)) * 2400.0) * ss(-0.12, 0.80, p.y);
+  float vStreaks = clamp(vStreak1 * 0.95 + vStreak2 * 0.65 + vStreak3 * 0.55, 0.0, 1.0);
+  c = mix(c, iceMint, vStreaks * 0.88);
+
+  o.f = vec2(0.03, 1.0);
+  o.d = dep(18.5 + 2.0 * n);
+  o.s = 0.72;
+  o.g = max(o.g, clamp(horizonMist * 0.85 + vStreaks * 0.92, 0.0, 1.0));
+
+  // 2. Wet asphalt street with sharp perspective lane lines & headlight reflections
+  if (p.y < -0.14) {
+    float rt = clamp((-0.14 - p.y) / 1.02, 0.0, 1.0);
+    float roadHalf = 0.12 + rt * 1.45;
+    if (abs(p.x) < roadHalf) {
+      float rx = p.x / max(roadHalf, 0.05);
+      float wetRip = noise(vec2(rx * 18.0, log(max(rt + 0.06, 0.05)) * 12.0));
+      vec3 road = mix(vec3(0.04, 0.24, 0.28), abyss * 0.85, ss(0.0, 0.85, rt));
+      // Central misty turquoise reflection pooling toward the walker
+      float centerRefl = exp(-(rx * rx) * 4.5) * (0.68 - 0.35 * rt) * (0.65 + 0.45 * wetRip);
+      road = mix(road, turq * 0.95, centerRefl);
+      road = mix(road, iceMint, exp(-(rx * rx) * 16.0) * ss(0.32, 0.0, rt) * 0.75);
+
+      // Converging glowing cyan-white lane lines
+      float laneL = exp(-((rx + 0.30) * (rx + 0.30)) * 900.0);
+      float laneR = exp(-((rx - 0.30) * (rx - 0.30)) * 900.0);
+      float laneFarR = exp(-((rx - 0.62) * (rx - 0.62)) * 280.0) * ss(0.18, 0.65, rt);
+      float lanes = clamp(laneL + laneR + laneFarR * 0.85, 0.0, 1.0);
+      road = mix(road, iceMint, lanes * 0.94);
+
+      // Soft neon side-curb reflections from flanking buildings
+      float edgeGlow = ss(0.55, 0.98, abs(rx)) * ss(0.35, 0.82, wetRip);
+      road = mix(road, mix(turq, creamSign, 0.35), edgeGlow * 0.42);
+
+      // Left oncoming vehicle headlights + soft dark car silhouette
+      vec2 carL = vec2(-0.56, -0.34);
+      float carBody = max(abs(p.x - carL.x) - 0.14, abs(p.y - carL.y) - 0.075);
+      if (carBody < 0.0) {
+        road = mix(road, vec3(0.015, 0.05, 0.06), 0.78);
+      }
+      float hl1 = exp(-dot(p - vec2(-0.62, -0.36), p - vec2(-0.62, -0.36)) * 260.0);
+      float hl2 = exp(-dot(p - vec2(-0.46, -0.35), p - vec2(-0.46, -0.35)) * 280.0);
+      float hl3 = exp(-dot(p - vec2(0.28, -0.26), p - vec2(0.28, -0.26)) * 520.0);
+      float headlights = clamp(hl1 + hl2 + hl3 * 0.75, 0.0, 1.0);
+      road = mix(road, iceMint, headlights * 0.92);
+
+      c = road;
+      o.f = normalize(vec2(rx * 0.65, -1.0));
+      o.d = dep(mix(13.5, 3.6, rt));
+      o.s = lanes > 0.25 ? 0.22 : mix(0.42, 0.62, rt);
+      o.g = max(o.g, clamp(lanes * 0.88 + headlights * 0.95 + centerRefl * 0.55, 0.0, 1.0));
+    }
+  }
+
+  // 3. Towering dark flanking cyberpunk canyon walls with vertical neon signs
+  float leftWallX = -0.24 - 0.30 * ss(-0.14, -0.95, p.y) - 0.22 * ss(-0.14, 0.95, p.y) + 0.04 * n;
+  float rightWallX = 0.24 + 0.30 * ss(-0.14, -0.95, p.y) + 0.22 * ss(-0.14, 0.95, p.y) - 0.04 * n;
+  bool onLeft = p.x < leftWallX;
+  bool onRight = p.x > rightWallX;
+
+  if (onLeft || onRight) {
+    float edgeDist = onLeft ? (leftWallX - p.x) : (p.x - rightWallX);
+    float faceLit = exp(-edgeDist * 5.2);
+    vec3 wall = mix(abyss, wallMid, faceLit * (0.75 + 0.35 * n2));
+    // Strong turquoise canyon bounce along inner building facades
+    wall += turq * faceLit * ss(-0.55, 0.55, p.y) * 0.32;
+
+    // Horizontal architectural window ledges & dark recess bands
+    float floors = ss(0.66, 0.94, 0.5 + 0.5 * sin(p.y * 28.0 + n2 * 1.4));
+    wall *= mix(1.0, 0.52, floors * 0.55);
+    float winLit = step(0.76, noise(vec2(p.x * 22.0, p.y * 26.0))) * ss(0.06, 0.45, faceLit);
+    wall = mix(wall, mix(turq, creamSign, 0.4), winLit * 0.72);
+
+    // Bold vertical neon signboards lining the alley walls (reference signature)
+    vec2 sc = vec2(p.x * 5.8, p.y * 3.1);
+    vec2 si = floor(sc);
+    vec2 sf = fract(sc) - 0.5;
+    float sSeed = hash12(si + (onLeft ? vec2(2.1, 5.4) : vec2(9.3, 1.7)));
+    float signBox = step(abs(sf.x), 0.16) * step(abs(sf.y), 0.38) * step(0.68, sSeed);
+    signBox *= step(0.05, edgeDist) * ss(-0.48, -0.10, p.y);
+    if (signBox > 0.5) {
+      vec3 sCol = sSeed > 0.84 ? creamSign : (sSeed > 0.76 ? iceMint : turq * 1.05);
+      // Soft glyph bands inside each sign so they look like painted vertical text
+      float glyph = step(0.32, fract(sf.y * 9.0 + sSeed * 5.0));
+      wall = mix(sCol, abyss * 1.4, glyph * 0.28);
+      o.g = max(o.g, 0.94);
+    }
+
+    // Horizontal overhead wires cutting subtly across canyon gap
+    float wire = ss(0.012, 0.002, abs(p.y - 0.04 + 0.03 * cos(p.x * 2.4)));
+    wall = mix(wall, abyss, wire * 0.5);
+
+    c = wall;
+    o.f = vec2(onLeft ? 0.06 : -0.06, 1.0);
+    o.d = dep(mix(9.8, 4.2, ss(0.0, 0.85, edgeDist)));
+    o.s = signBox > 0.5 ? 0.20 : mix(0.46, 0.26, faceLit);
+    o.g = max(o.g, winLit * 0.52);
+  }
+
+  // 4. Lone hooded silhouette walking straight into the glowing turquoise mist
+  vec2 w = p - vec2(-0.02, -0.45);
+  // Soft cyan rim halo framing the walker against the dark road
+  float wAura = exp(-dot(w * vec2(1.4, 0.9), w * vec2(1.4, 0.9)) * 18.0);
+  c += turq * wAura * 0.16;
+
+  float wHood = length((w - vec2(0.0, 0.195)) * vec2(1.15, 0.92)) - 0.056;
+  float wTorso = max(abs(w.x) - mix(0.068, 0.098, ss(-0.04, 0.14, w.y)), abs(w.y - 0.035) - 0.125);
+  float wBag = max(abs(w.x + 0.095) - 0.030, abs(w.y + 0.065) - 0.065);
+  float wLegL = max(abs(w.x + 0.034) - 0.026, abs(w.y + 0.19) - 0.13);
+  float wLegR = max(abs(w.x - 0.032) - 0.026, abs(w.y + 0.18) - 0.12);
+  float wSdf = min(min(min(wHood, wTorso), wBag), min(wLegL, wLegR));
+  if (wSdf < 0.0) {
+    float rim = ss(-0.020, 0.0, wSdf);
+    vec3 wc = mix(vec3(0.012, 0.036, 0.048), turq * 0.95, rim * 0.78);
+    c = wc;
+    o.f = vec2(0.04, 1.0);
+    o.d = dep(3.4);
+    o.s = 0.22;
+    o.g = rim * 0.55;
+  }
+
+  // Keep edge of canyon mist lightly washed over the silhouette shoulders for depth
+  c = mix(c, turq * 0.72, clamp(canyonW < 0.28 ? 0.06 : 0.0, 0.0, 1.0) * ss(-0.2, 0.2, p.y));
+
+  o.c = c;
+  return o;
+}
+
 void main() {
   vec2 p = (vUv * 2.0 - 1.0) * vec2(max(uAsp, 0.01), 1.0) * uOver;
   // Keep full composition framed consistently on narrow/portrait viewports (Kaigan trick)
@@ -965,8 +1127,10 @@ void main() {
     o = paintSystems(p);
   } else if (uScene == 4) {
     o = paintWeb(p);
-  } else {
+  } else if (uScene == 5) {
     o = paintNewYear(p);
+  } else {
+    o = paintHome(p);
   }
 
   if (uMode == 0) {

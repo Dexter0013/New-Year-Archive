@@ -86,6 +86,7 @@ uniform mat4 uView;
 uniform mat4 uProj;
 uniform float uTime;
 uniform float uAmbientTime;
+uniform float uAmbientAmp;
 uniform float uFinale;
 uniform float uAsp;
 uniform float uSize;
@@ -354,10 +355,12 @@ void main() {
   float invWs = 1.0 / max(wScale, 0.5);
   float wnX = vp.x * invWs;
   float wnY = vp.y * invWs;
-  float waveY = sin(wnX * 1.2 + uAmbientTime * 0.48 + aSeed.x * 0.7)
-              + 0.5 * cos(wnY * 1.1 - uAmbientTime * 0.36);
-  vp.y += waveY * wScale * 0.006;
-  vp.x += sin(wnY * 1.05 + uAmbientTime * 0.32) * wScale * 0.004;
+  if (uAmbientAmp > 0.01) {
+    float waveY = sin(wnX * 1.2 + uAmbientTime * 0.48 + aSeed.x * 0.7)
+                + 0.5 * cos(wnY * 1.1 - uAmbientTime * 0.36);
+    vp.y += waveY * wScale * 0.006 * uAmbientAmp;
+    vp.x += sin(wnY * 1.05 + uAmbientTime * 0.32) * wScale * 0.004 * uAmbientAmp;
+  }
 
   vec3 tv = (uView * vec4(tang, 0.0)).xyz;
   vec2 ax = tv.xy;
@@ -383,14 +386,18 @@ void main() {
   vSeed = aSeed.x;
   vGlow = glow;
 
-  // Subtle slow shine wave + delicate twinkle on glowing strokes (continuous view-space UV)
-  vec2 shineUv = vec2(wnX / max(uAsp, 0.2), wnY) * 0.5 + 0.5;
-  float waveBand = 0.5 + 0.5 * sin(shineUv.x * 3.2 + shineUv.y * 2.0 - uAmbientTime * 0.42);
-  float w2 = waveBand * waveBand;
-  float sweep = w2 * w2;
-  float twinkle = 0.5 + 0.5 * sin(uAmbientTime * 0.95 + aSeed.x * 6.2831853 + aSeed.z * 3.1);
-  float tw2 = twinkle * twinkle;
-  vShine = sweep * 0.14 + glow * tw2 * 0.24;
+  // Subtle slow shine wave + delicate twinkle on glowing strokes (paused on small/touch screens)
+  if (uAmbientAmp > 0.01) {
+    vec2 shineUv = vec2(wnX / max(uAsp, 0.2), wnY) * 0.5 + 0.5;
+    float waveBand = 0.5 + 0.5 * sin(shineUv.x * 3.2 + shineUv.y * 2.0 - uAmbientTime * 0.42);
+    float w2 = waveBand * waveBand;
+    float sweep = w2 * w2;
+    float twinkle = 0.5 + 0.5 * sin(uAmbientTime * 0.95 + aSeed.x * 6.2831853 + aSeed.z * 3.1);
+    float tw2 = twinkle * twinkle;
+    vShine = (sweep * 0.14 + glow * tw2 * 0.24) * uAmbientAmp;
+  } else {
+    vShine = 0.0;
+  }
 
   vAlpha = layerAlpha * nearFade * (0.85 + 0.15 * glow);
   gl_Position = (pres < 0.02 || dist < 0.35) ? vec4(9.0, 9.0, 9.0, 1.0) : uProj * vec4(vp, 1.0);

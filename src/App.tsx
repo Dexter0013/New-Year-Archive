@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ArrowUp, ArrowUpRight, Code2, Star } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpRight, Code2, Star } from 'lucide-react';
 import { ArcListRail, type ArcListRailHandle } from './components/ArcListRail';
 import { mountWallStage, type StageHandle } from './lib/stage';
 
@@ -29,6 +29,10 @@ const TITLE_OVERRIDES: Record<string, string> = {
   'ewaste fastapi': 'E-Waste Detection API',
 };
 
+const HERO_ID = 'home';
+const HERO_ACCENT = '#14f1d9';
+const HERO_SCENE = 6;
+
 const FINALE_ID = 'new-year-2027';
 const FINALE_ACCENT = '#fbbf24';
 const FINALE_SCENE = 5;
@@ -38,7 +42,7 @@ export function App() {
   const wallRef = useRef<StageHandle | null>(null);
   const arcRailRef = useRef<ArcListRailHandle | null>(null);
   const [entries, setEntries] = useState<ArchiveEntry[]>([]);
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(HERO_ID);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -66,13 +70,14 @@ export function App() {
         setEntries(data);
         if (data.length > 0) {
           wallRef.current?.setStops([
+            { scene: HERO_SCENE, accent: HERO_ACCENT },
             ...data.map((item) => ({
               scene: DOMAIN_SCENE_INDEX[item.domain] ?? 4,
               accent: item.accentColor,
             })),
             { scene: FINALE_SCENE, accent: FINALE_ACCENT },
           ]);
-          setActiveId(data[0].id);
+          setActiveId(HERO_ID);
         }
       })
       .catch((err: unknown) => {
@@ -221,15 +226,22 @@ export function App() {
   };
 
   const pageIds = useMemo(
-    () => [...entries.map((e) => e.id), ...(entries.length > 0 ? [FINALE_ID] : [])],
+    () => (entries.length > 0 ? [HERO_ID, ...entries.map((e) => e.id), FINALE_ID] : []),
     [entries],
   );
   const activeIndex = pageIds.indexOf(activeId ?? '');
   const safeIndex = activeIndex >= 0 ? activeIndex : 0;
-  const activeEntry = entries[safeIndex];
+  const isHeroActive = activeId === HERO_ID || entries.length === 0;
   const isFinaleActive = activeId === FINALE_ID;
-  const activeAccent = isFinaleActive ? FINALE_ACCENT : activeEntry?.accentColor ?? '#38bdf8';
-  const counterLabel = `${String(safeIndex + 1).padStart(2, '0')} / ${String(pageIds.length).padStart(2, '0')}`;
+  const activeEntry = safeIndex >= 1 && safeIndex <= entries.length ? entries[safeIndex - 1] : undefined;
+  const activeAccent = isHeroActive
+    ? HERO_ACCENT
+    : isFinaleActive
+      ? FINALE_ACCENT
+      : activeEntry?.accentColor ?? '#38bdf8';
+  const counterLabel = isHeroActive
+    ? 'HOME'
+    : `${String(safeIndex).padStart(2, '0')} / ${String(entries.length + 1).padStart(2, '0')}`;
 
   const goPrev = () => {
     if (!pageIds.length) return;
@@ -267,15 +279,21 @@ export function App() {
   }, [pageIds, activeId]);
 
   const arcItems = useMemo(
-    () => [
-      ...entries.map((entry, idx) => ({
-        id: entry.id,
-        label: entry.domain,
-        indexLabel: String(idx + 1).padStart(2, '0'),
-        accentColor: entry.accentColor,
-      })),
-      ...(entries.length > 0
+    () =>
+      entries.length > 0
         ? [
+            {
+              id: HERO_ID,
+              label: 'Home',
+              indexLabel: '00',
+              accentColor: HERO_ACCENT,
+            },
+            ...entries.map((entry, idx) => ({
+              id: entry.id,
+              label: entry.domain,
+              indexLabel: String(idx + 1).padStart(2, '0'),
+              accentColor: entry.accentColor,
+            })),
             {
               id: FINALE_ID,
               label: '2027',
@@ -283,8 +301,7 @@ export function App() {
               accentColor: FINALE_ACCENT,
             },
           ]
-        : []),
-    ],
+        : [],
     [entries],
   );
 
@@ -333,27 +350,37 @@ export function App() {
       </svg>
 
       {/* Unified minimal header across small and large screens */}
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between border-b border-white/10 bg-[#06080e]/85 px-5 pt-[max(0.875rem,env(safe-area-inset-top))] pb-3.5 sm:border-b-0 sm:bg-transparent sm:px-8 sm:pt-[max(1.5rem,env(safe-area-inset-top))] sm:pb-6">
-        <span className="pointer-events-auto font-mono text-[11px] uppercase tracking-[0.28em] text-slate-300">
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between border-b border-white/10 bg-[#06080e]/85 px-4 pt-[max(0.875rem,env(safe-area-inset-top))] pb-3.5 sm:border-b-0 sm:bg-transparent sm:px-8 sm:pt-[max(1.5rem,env(safe-area-inset-top))] sm:pb-6">
+        <button
+          type="button"
+          onClick={() => jumpToEntry(HERO_ID)}
+          className="pointer-events-auto cursor-pointer whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.16em] text-slate-300 transition-colors hover:text-white sm:text-[11px] sm:tracking-[0.28em]"
+        >
           Deepraj Archive 2026
-        </span>
+        </button>
 
-        {entries.length > 0 && (
-          <span className="pointer-events-auto font-mono text-[11px] tabular-nums text-slate-300 sm:rounded-full sm:border sm:border-white/12 sm:bg-[#06080e]/80 sm:px-3.5 sm:py-1.5">
+        {entries.length > 0 && !isHeroActive && (
+          <span className="pointer-events-auto whitespace-nowrap font-mono text-[11px] tabular-nums text-slate-300 sm:rounded-full sm:border sm:border-white/12 sm:bg-[#06080e]/80 sm:px-3.5 sm:py-1.5">
             {counterLabel}
           </span>
         )}
       </header>
 
-      {/* Rotating curved Arc List ribbon rail synced continuously to scroll */}
-      <ArcListRail
-        ref={arcRailRef}
-        items={arcItems}
-        activeIndex={safeIndex}
-        onSelect={jumpToEntry}
-        onPrev={goPrev}
-        onNext={goNext}
-      />
+      {/* Rotating curved Arc List ribbon rail synced continuously to scroll (hidden on Home hero for open framing) */}
+      <div
+        className={`xl:transition-opacity xl:duration-500 motion-reduce:transition-none ${
+          isHeroActive ? 'pointer-events-none opacity-0' : 'opacity-100'
+        }`}
+      >
+        <ArcListRail
+          ref={arcRailRef}
+          items={arcItems}
+          activeIndex={safeIndex}
+          onSelect={jumpToEntry}
+          onPrev={goPrev}
+          onNext={goNext}
+        />
+      </div>
 
       {/* One showcase card per tall viewport band so Kaigan stroke transitions have full runway */}
       <main className="relative z-10 w-full">
@@ -363,6 +390,49 @@ export function App() {
               Failed to load archive.json: {error}
             </p>
           </div>
+        )}
+
+        {/* Home Hero section — central launch hub branching out into each archive domain */}
+        {entries.length > 0 && (
+          <section
+            key={HERO_ID}
+            data-entry-id={HERO_ID}
+            className="relative min-h-[100svh] snap-center snap-always xl:min-h-[120svh]"
+          >
+            <div className="sticky top-0 flex min-h-[100svh] flex-col items-center justify-center px-3 pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))] pb-[max(2rem,env(safe-area-inset-bottom))] text-center sm:px-8">
+              <div className="relative flex w-full max-w-7xl flex-col items-center px-1 py-6 sm:px-8 sm:py-10">
+                <h1 className="hero-title whitespace-nowrap text-[clamp(1.18rem,4.9vw,4.75rem)] leading-[1.06] font-black">
+                  <span className="hero-glass-text">Deepraj</span>{' '}
+                  <span className="hero-glass-accent">Archive</span>
+                </h1>
+
+                <p className="plate-copy mt-4 max-w-md text-sm leading-relaxed font-medium text-teal-50 sm:mt-5 sm:max-w-xl sm:text-lg">
+                  A year of Edge AI, WebGL shaders, AI/ML, and web engineering, branching out over
+                  living procedural brushstrokes.
+                </p>
+
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5 sm:mt-8 sm:gap-3">
+                  <button
+                    type="button"
+                    onClick={() => jumpToEntry(entries[0].id)}
+                    className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-teal-200/70 bg-[#14f1d9]/20 px-6 text-sm font-semibold text-white transition-colors hover:bg-[#14f1d9]/32"
+                  >
+                    Enter Archive
+                    <ArrowDown className="h-4 w-4" />
+                  </button>
+                  <a
+                    href="https://github.com/Dexter0013"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-full border border-teal-100/30 bg-[#041418]/78 px-5 text-sm font-medium text-white shadow-md transition-colors hover:border-teal-100/60 hover:bg-[#072229]/90"
+                  >
+                    GitHub
+                    <ArrowUpRight className="h-4 w-4" />
+                  </a>
+                </div>
+              </div>
+            </div>
+          </section>
         )}
 
         {entries.map((entry, idx) => {
@@ -541,7 +611,7 @@ export function App() {
                   <div className="mt-auto flex flex-wrap items-center gap-3 border-t border-white/14 pt-6 text-sm sm:pt-7">
                     <button
                       type="button"
-                      onClick={() => jumpToEntry(entries[0].id)}
+                      onClick={() => jumpToEntry(HERO_ID)}
                       className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-amber-300 bg-amber-400/25 px-5 font-semibold text-white transition-colors hover:bg-amber-400/35"
                     >
                       <ArrowUp className="h-4 w-4" />

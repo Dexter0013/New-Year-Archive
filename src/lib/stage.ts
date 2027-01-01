@@ -34,7 +34,7 @@ export interface StageHandle {
   destroy: () => void;
 }
 
-const SCENE_COUNT = 6;
+const SCENE_COUNT = 7;
 const OVER = 1.22;
 const TAN = 0.5;
 const DOLLY_L = 9.5;
@@ -62,6 +62,8 @@ const SCENE_CONFIG: {
   { bg: [0.022, 0.052, 0.110], P: [0.04, 1.10, 0.22, 1.0], spin: 1.9, turb: 0.85 },
   // 5: New Year 2027 Finale — Golden Starbursts & Reflections
   { bg: [0.022, 0.020, 0.048], P: [0.14, 1.18, 0.24, 0.96], spin: 2.3, turb: 1.15 },
+  // 6: Home Hero — Electric Turquoise Neon Canyon Alley
+  { bg: [0.008, 0.028, 0.036], P: [0.045, 1.08, 0.16, 0.94], spin: 1.4, turb: 0.95 },
 ];
 
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -92,6 +94,7 @@ uniform float uScroll;
 uniform float uVelocity;
 uniform float uFocusY;
 uniform float uFinale;
+uniform float uAmbientAmp;
 
 varying vec2 vUv;
 
@@ -117,7 +120,7 @@ void main() {
   // Subtle slow wavy sheen band drifting softly behind all scenes
   float sheenPhase = uv.x * 1.4 + uv.y * 0.8 - uTime * 0.10 + 0.12 * sin(uv.y * 4.2 + uTime * 0.28);
   float sheen = 0.5 + 0.5 * sin(sheenPhase * 6.2831853);
-  float sheenGlow = sheen * sheen * sheen * 0.05;
+  float sheenGlow = sheen * sheen * sheen * 0.05 * uAmbientAmp;
 
   vec3 base = vec3(0.0235, 0.0314, 0.0549); // #06080e
   vec3 color = base + uAccent * (pool1 + pool2 + sheenGlow);
@@ -450,6 +453,7 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     uVelocity: { value: 0 },
     uFocusY: { value: 0.4 },
     uFinale: { value: 0 },
+    uAmbientAmp: { value: isSmallScreen ? 0 : 1 },
   };
 
   const backdropMesh = new Mesh(gl, {
@@ -484,6 +488,7 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     uProj: { value: projMatrix },
     uTime: { value: 0 },
     uAmbientTime: { value: 0 },
+    uAmbientAmp: { value: isSmallScreen ? 0 : 1 },
     uFinale: { value: 0 },
     uAsp: { value: 1 },
     uSize: { value: 1 },
