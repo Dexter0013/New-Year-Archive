@@ -41,56 +41,63 @@ export const ArcListRail = forwardRef<ArcListRailHandle, ArcListRailProps>(
     const applyArc = (progress: number) => {
       progressRef.current = progress;
       const reduced = reducedMotionRef.current;
+      const isDesktop = window.innerWidth >= 1280;
 
-      // Desktop (lg+): dramatic "(" semicircle rotating tangentially beside the card
-      desktopItemRefs.current.forEach((el, i) => {
-        if (!el) return;
-        const offset = i - progress;
-        const dist = Math.abs(offset);
+      if (isDesktop) {
+        // Desktop (xl+): "(" semicircle rotating tangentially beside the card
+        desktopItemRefs.current.forEach((el, i) => {
+          if (!el) return;
+          const offset = i - progress;
+          const dist = Math.abs(offset);
 
-        if (dist > 3.25) {
-          el.style.opacity = '0';
-          el.style.pointerEvents = 'none';
-          return;
-        }
+          if (dist > 3.25) {
+            el.style.opacity = '0';
+            el.style.visibility = 'hidden';
+            el.style.pointerEvents = 'none';
+            return;
+          }
 
-        const rad = offset * ((D_ANGLE_DEG * Math.PI) / 180);
-        const x = (1 - Math.cos(rad)) * D_RADIUS;
-        const y = Math.sin(rad) * D_RADIUS;
-        const rot = -offset * 22;
-        const scale = Math.max(0.68, 1 - dist * 0.11);
-        const opacity = Math.max(0, 1 - dist * 0.29);
-        const blur = reduced ? 0 : Math.min(2, Math.max(0, (dist - 0.7) * 0.8));
+          const rad = offset * ((D_ANGLE_DEG * Math.PI) / 180);
+          const x = (1 - Math.cos(rad)) * D_RADIUS;
+          const y = Math.sin(rad) * D_RADIUS;
+          const rot = -offset * 22;
+          const scale = Math.max(0.68, 1 - dist * 0.11);
+          const opacity = Math.max(0, 1 - dist * 0.29);
+          const blur = reduced ? 0 : Math.min(2, Math.max(0, (dist - 0.7) * 0.8));
 
-        el.style.transform = `translate3d(${x.toFixed(1)}px, calc(-50% + ${y.toFixed(1)}px), 0) rotate(${rot.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
-        el.style.opacity = opacity.toFixed(3);
-        el.style.filter = blur > 0.1 ? `blur(${blur.toFixed(2)}px)` : 'none';
-        el.style.pointerEvents = opacity > 0.15 ? 'auto' : 'none';
-      });
+          el.style.visibility = 'visible';
+          el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) rotate(${rot.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+          el.style.opacity = opacity.toFixed(3);
+          el.style.filter = blur > 0.1 ? `blur(${blur.toFixed(2)}px)` : 'none';
+          el.style.pointerEvents = opacity > 0.15 ? 'auto' : 'none';
+        });
+      } else {
+        // Mobile / Tablet (< xl): pure GPU translate3d (no calc(), no filter, no wasted desktop loop)
+        mobileItemRefs.current.forEach((el, i) => {
+          if (!el) return;
+          const offset = i - progress;
+          const dist = Math.abs(offset);
 
-      // Mobile / Tablet (< lg): dramatic upward-arching semicircle below the card
-      mobileItemRefs.current.forEach((el, i) => {
-        if (!el) return;
-        const offset = i - progress;
-        const dist = Math.abs(offset);
+          if (dist > 2.25) {
+            el.style.opacity = '0';
+            el.style.visibility = 'hidden';
+            el.style.pointerEvents = 'none';
+            return;
+          }
 
-        if (dist > 2.25) {
-          el.style.opacity = '0';
-          el.style.pointerEvents = 'none';
-          return;
-        }
+          const rad = offset * ((M_ANGLE_DEG * Math.PI) / 180);
+          const x = Math.sin(rad) * M_RADIUS;
+          const y = (1 - Math.cos(rad)) * M_RADIUS;
+          const rot = offset * 24;
+          const scale = Math.max(0.72, 1 - dist * 0.12);
+          const opacity = Math.max(0, 1 - dist * 0.36);
 
-        const rad = offset * ((M_ANGLE_DEG * Math.PI) / 180);
-        const x = Math.sin(rad) * M_RADIUS;
-        const y = (1 - Math.cos(rad)) * M_RADIUS;
-        const rot = offset * 24;
-        const scale = Math.max(0.72, 1 - dist * 0.12);
-        const opacity = Math.max(0, 1 - dist * 0.36);
-
-        el.style.transform = `translate3d(calc(-50% + ${x.toFixed(1)}px), ${y.toFixed(1)}px, 0) rotate(${rot.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
-        el.style.opacity = opacity.toFixed(3);
-        el.style.pointerEvents = opacity > 0.15 ? 'auto' : 'none';
-      });
+          el.style.visibility = 'visible';
+          el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) rotate(${rot.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+          el.style.opacity = opacity.toFixed(3);
+          el.style.pointerEvents = opacity > 0.15 ? 'auto' : 'none';
+        });
+      }
     };
 
     useImperativeHandle(ref, () => ({
@@ -102,6 +109,12 @@ export const ArcListRail = forwardRef<ArcListRailHandle, ArcListRailProps>(
     useEffect(() => {
       applyArc(progressRef.current);
     }, [items.length, activeIndex]);
+
+    useEffect(() => {
+      const onResize = () => applyArc(progressRef.current);
+      window.addEventListener('resize', onResize, { passive: true });
+      return () => window.removeEventListener('resize', onResize);
+    }, []);
 
     if (items.length === 0) return null;
 
@@ -170,6 +183,7 @@ export const ArcListRail = forwardRef<ArcListRailHandle, ArcListRailProps>(
                   onClick={() => handleItemClick(i)}
                   className="font-display absolute top-1/2 left-0 origin-left cursor-pointer whitespace-nowrap text-left text-lg font-semibold tracking-tight will-change-transform"
                   style={{
+                    translate: '0 -50%',
                     color: isActive ? '#ffffff' : 'rgba(226, 232, 240, 0.52)',
                     textShadow: isActive ? `0 0 28px ${item.accentColor}88` : 'none',
                   }}
@@ -237,6 +251,7 @@ export const ArcListRail = forwardRef<ArcListRailHandle, ArcListRailProps>(
                   onClick={() => handleItemClick(i)}
                   className="font-display absolute top-2.5 left-1/2 origin-center cursor-pointer whitespace-nowrap text-xs font-semibold tracking-tight will-change-transform"
                   style={{
+                    translate: '-50% 0',
                     color: isActive ? '#ffffff' : 'rgba(226, 232, 240, 0.52)',
                     textShadow: isActive ? `0 0 22px ${item.accentColor}88` : 'none',
                   }}
