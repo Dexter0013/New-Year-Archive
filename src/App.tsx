@@ -198,27 +198,26 @@ export function App() {
     const delta = targetY - startY;
     if (Math.abs(delta) < 2) return;
 
-    // On compact/touch screens use native compositor smooth scroll to avoid JS rAF scroll jitter
-    if (window.innerWidth < 1280) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
-
-    // Always play a smooth eased scroll through the Kaigan brushstroke transition on click/arrow press
+    // Smooth eased click scroll on all screens (calmer 850–1350ms glide on phones/tablets; 1700–2600ms on desktop)
     document.documentElement.style.scrollSnapType = 'none';
-    const duration = Math.min(2600, Math.max(1700, Math.abs(delta) * 0.9));
+    const isCompact = window.innerWidth < 1280;
+    const duration = isCompact
+      ? Math.min(1350, Math.max(850, Math.abs(delta) * 0.95))
+      : Math.min(2600, Math.max(1700, Math.abs(delta) * 0.9));
     const startTime = performance.now();
 
     const step = (now: number) => {
       const t = Math.min(1, (now - startTime) / duration);
-      // Smooth sine ease-in-out feels calmer and more cinematic across the brushstroke morph
-      const eased = -(Math.cos(Math.PI * t) - 1) / 2;
-      window.scrollTo({ top: startY + delta * eased, behavior: 'instant' });
+      // Soft ease-in-out cubic for gentle takeoff and silky braking with no end snap
+      const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      window.scrollTo({ top: Math.round(startY + delta * eased), behavior: 'instant' });
       if (t < 1) {
         scrollAnimRef.current = window.requestAnimationFrame(step);
       } else {
         scrollAnimRef.current = 0;
-        document.documentElement.style.scrollSnapType = '';
+        window.requestAnimationFrame(() => {
+          document.documentElement.style.scrollSnapType = '';
+        });
       }
     };
 
