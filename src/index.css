@@ -23,12 +23,6 @@ html {
   overscroll-behavior: none;
 }
 
-@media (max-width: 1279px), (pointer: coarse) {
-  html {
-    scroll-snap-type: y mandatory;
-  }
-}
-
 body {
   margin: 0;
   background-color: #06080e;
