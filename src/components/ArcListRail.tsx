@@ -184,7 +184,7 @@ export const ArcListRail = forwardRef<ArcListRailHandle, ArcListRailProps>(
         {/* Mobile / Tablet (< xl, < 1280px): True semicircle rotating arch below the card (zero overlap on 1024px tablets) */}
         <nav
           aria-label="Archive domains carousel"
-          className="pointer-events-none fixed inset-x-0 bottom-2 z-20 flex h-24 items-start justify-center xl:hidden"
+          className="pointer-events-none fixed inset-x-0 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-20 flex h-24 items-start justify-center xl:hidden"
         >
           {/* Exact M_RADIUS semicircle guide ring */}
           <div
@@ -204,7 +204,7 @@ export const ArcListRail = forwardRef<ArcListRailHandle, ArcListRailProps>(
               type="button"
               onClick={onPrev}
               aria-label="Previous project"
-              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/18 bg-[#06080e]/85 text-slate-200 transition-colors hover:border-white/45 hover:text-white"
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/18 bg-[#06080e]/85 text-slate-200 transition-colors hover:border-white/45 hover:text-white"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -212,7 +212,7 @@ export const ArcListRail = forwardRef<ArcListRailHandle, ArcListRailProps>(
               type="button"
               onClick={onNext}
               aria-label="Next project"
-              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/18 bg-[#06080e]/85 text-slate-200 transition-colors hover:border-white/45 hover:text-white"
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/18 bg-[#06080e]/85 text-slate-200 transition-colors hover:border-white/45 hover:text-white"
             >
               <ChevronRight className="h-4 w-4" />
             </button>

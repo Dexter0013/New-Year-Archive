@@ -327,7 +327,7 @@ export function App() {
       </svg>
 
       {/* Unified minimal header across small and large screens */}
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between border-b border-white/10 bg-[#06080e]/85 px-5 py-3.5 sm:border-b-0 sm:bg-transparent sm:px-8 sm:py-6">
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between border-b border-white/10 bg-[#06080e]/85 px-5 pt-[max(0.875rem,env(safe-area-inset-top))] pb-3.5 sm:border-b-0 sm:bg-transparent sm:px-8 sm:pt-[max(1.5rem,env(safe-area-inset-top))] sm:pb-6">
         <span className="pointer-events-auto font-mono text-[11px] uppercase tracking-[0.28em] text-slate-300">
           Deepraj Archive 2026
         </span>
@@ -369,9 +369,9 @@ export function App() {
             <section
               key={entry.id}
               data-entry-id={entry.id}
-              className="relative min-h-[145svh] snap-center"
+              className="relative min-h-[100svh] snap-center snap-always xl:min-h-[145svh]"
             >
-              <div className="sticky top-0 flex min-h-[100svh] items-center justify-center px-5 pt-20 pb-28 xl:py-20">
+              <div className="sticky top-0 flex min-h-[100svh] items-center justify-center px-4 pt-20 pb-[max(7rem,calc(env(safe-area-inset-bottom)+6.5rem))] sm:px-5 xl:py-20">
                 <article
                   style={plateStyle}
                   className={`archive-plate flex min-h-[280px] w-full max-w-3xl flex-col rounded-3xl sm:min-h-[360px] ${
@@ -478,9 +478,9 @@ export function App() {
           <section
             key={FINALE_ID}
             data-entry-id={FINALE_ID}
-            className="relative min-h-[145svh] snap-center"
+            className="relative min-h-[100svh] snap-center snap-always xl:min-h-[145svh]"
           >
-            <div className="sticky top-0 flex min-h-[100svh] items-center justify-center px-5 pt-20 pb-28 xl:py-20">
+            <div className="sticky top-0 flex min-h-[100svh] items-center justify-center px-4 pt-20 pb-[max(7rem,calc(env(safe-area-inset-bottom)+6.5rem))] sm:px-5 xl:py-20">
               <article
                 style={{ '--plate-accent': FINALE_ACCENT } as CSSProperties}
                 className={`archive-plate flex min-h-[280px] w-full max-w-3xl flex-col rounded-3xl sm:min-h-[360px] ${

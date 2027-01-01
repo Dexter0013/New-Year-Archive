@@ -313,7 +313,7 @@ export function mountWallStage(container: HTMLElement): StageHandle {
   const isSmallScreen = window.innerWidth < 768 || !finePointer;
 
   const renderer = new Renderer({
-    dpr: Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1.15 : 2),
+    dpr: Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1.0 : 2),
     alpha: false,
     antialias: false,
     powerPreference: 'high-performance',
@@ -325,6 +325,11 @@ export function mountWallStage(container: HTMLElement): StageHandle {
   canvas.style.height = '100%';
   canvas.style.display = 'block';
   container.replaceChildren(canvas);
+
+  const onContextLost = (e: Event) => {
+    e.preventDefault();
+  };
+  canvas.addEventListener('webglcontextlost', onContextLost);
 
   // Bake procedural 8-row brushstroke atlas once (256px on small/touch for 4x faster startup)
   const brushSize = isSmallScreen ? 256 : 512;
@@ -378,7 +383,7 @@ export function mountWallStage(container: HTMLElement): StageHandle {
 
   const bakeAllScenes = (aspect: number) => {
     const safeAsp = Math.max(aspect, 0.25);
-    const bakeArea = isSmallScreen ? 110000 : 260000;
+    const bakeArea = isSmallScreen ? 72000 : 260000;
     const bh = Math.round(Math.sqrt(bakeArea / safeAsp));
     const bw = Math.max(64, Math.round(bh * safeAsp));
     const safeBh = Math.max(64, bh);
@@ -460,11 +465,11 @@ export function mountWallStage(container: HTMLElement): StageHandle {
   // Initial bake so textures exist before creating strokeMesh uniforms
   bakeAllScenes((container.clientWidth || window.innerWidth || 1) / (container.clientHeight || window.innerHeight || 1));
 
-  // Scale stroke density down on small/touch screens with slight size boost so visual fullness matches
-  const strokeCount = isSmallScreen ? 8000 : 20000;
-  const fireworkCount = isSmallScreen ? 900 : 1800;
-  const strokeSegs = isSmallScreen ? 2 : 3;
-  const mobileSizeBoost = isSmallScreen ? 1.26 : 1.0;
+  // Scale stroke density & triangle count down on small/touch screens with size boost for fullness
+  const strokeCount = isSmallScreen ? 5200 : 20000;
+  const fireworkCount = isSmallScreen ? 560 : 1800;
+  const strokeSegs = isSmallScreen ? 1 : 3;
+  const mobileSizeBoost = isSmallScreen ? 1.44 : 1.0;
   const strokeGeometry = createStrokeGeometry(gl, strokeCount, fireworkCount, strokeSegs);
 
   const strokeUniforms = {
@@ -553,8 +558,8 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     lastW = width;
     lastH = height;
 
-    const baseDpr = Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1.25 : 2);
-    const pxBudget = width < 768 ? 0.85e6 : 2.5e6;
+    const baseDpr = Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1.0 : 2);
+    const pxBudget = isSmallScreen || width < 768 ? 0.55e6 : 2.5e6;
     const cap = Math.sqrt(pxBudget / Math.max(width * height * baseDpr * baseDpr, 1));
     renderer.dpr = Math.max(0.5, baseDpr * Math.min(1, cap) * dprScale);
 
@@ -713,6 +718,10 @@ export function mountWallStage(container: HTMLElement): StageHandle {
 
   const tick = (now: number) => {
     rafId = window.requestAnimationFrame(tick);
+    if (document.hidden) {
+      lastTime = now;
+      return;
+    }
     const raw = (now - lastTime) / 1000;
     const dt = clamp(raw, 0.001, 0.05);
     lastTime = now;
@@ -748,7 +757,7 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     pointerX = mix(pointerX, pointerTargetX, ptrAlpha);
     pointerY = mix(pointerY, pointerTargetY, ptrAlpha);
 
-    if (!reducedMotion) {
+    if (!reducedMotion && !isSmallScreen) {
       stepStir(dt, pointerMoved ? pointerX - ox : 0, pointerMoved ? pointerY - oy : 0);
 
       const hk = isHolding ? 1 : 0;
@@ -911,6 +920,7 @@ export function mountWallStage(container: HTMLElement): StageHandle {
       window.removeEventListener('scroll', onNativeScroll);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('webglcontextlost', onContextLost);
       window.removeEventListener('pointerup', endPress);
       window.removeEventListener('pointercancel', endPress);
       window.removeEventListener('blur', endPress);
