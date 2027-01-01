@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ArrowUp, ArrowUpRight, Code2, Sparkles, Star } from 'lucide-react';
+import { ArrowUp, ArrowUpRight, Code2, Star } from 'lucide-react';
 import { ArcListRail, type ArcListRailHandle } from './components/ArcListRail';
 import { mountWallStage, type StageHandle } from './lib/stage';
 
@@ -113,28 +113,23 @@ export function App() {
       });
 
       let plateFloat = 0;
-      let bestSec = sections[0];
 
       if (scrollY <= 8 || focusLine <= centers[0]) {
-        bestSec = sections[0];
         plateFloat = 0;
       } else if (scrollY + vh >= docH - 8 || focusLine >= centers[centers.length - 1]) {
-        bestSec = sections[sections.length - 1];
         plateFloat = sections.length - 1;
       } else {
-        let bestDist = Infinity;
-        for (let i = 0; i < sections.length; i++) {
-          const dist = Math.abs(centers[i] - focusLine);
-          if (dist < bestDist) {
-            bestDist = dist;
-            bestSec = sections[i];
-          }
-          if (i < sections.length - 1 && focusLine >= centers[i] && focusLine <= centers[i + 1]) {
+        for (let i = 0; i < sections.length - 1; i++) {
+          if (focusLine >= centers[i] && focusLine <= centers[i + 1]) {
             const span = Math.max(centers[i + 1] - centers[i], 1);
             plateFloat = i + (focusLine - centers[i]) / span;
+            break;
           }
         }
       }
+
+      const bestIdx = Math.min(sections.length - 1, Math.max(0, Math.round(plateFloat)));
+      const bestSec = sections[bestIdx];
 
       const bestRect = bestSec.getBoundingClientRect();
       const focusY = (bestRect.top + bestRect.height * 0.5) / vh;
@@ -384,7 +379,6 @@ export function App() {
                   }`}
                 >
                   <div className="glass-refract" aria-hidden="true" />
-                  {/* Top prismatic accent hairline */}
                   <div
                     aria-hidden="true"
                     className="relative z-10 h-[2px] w-full"
@@ -394,86 +388,86 @@ export function App() {
                   />
 
                   <div className="relative z-10 flex flex-1 flex-col p-7 sm:p-10 md:p-12">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className="rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums"
-                        style={{
-                          borderColor: `${entry.accentColor}55`,
-                          backgroundColor: `${entry.accentColor}16`,
-                          color: entry.accentColor,
-                        }}
-                      >
-                        {indexLabel}
-                      </span>
-                      <span className="font-mono text-[11px] uppercase tracking-wider text-slate-300">
-                        {entry.domain}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-3 font-mono text-[11px] tabular-nums text-slate-400">
-                      {typeof entry.stars === 'number' && entry.stars > 0 && (
-                        <span className="inline-flex items-center gap-1 text-slate-300">
-                          <Star className="h-3.5 w-3.5 text-amber-400/90" />
-                          {entry.stars}
-                        </span>
-                      )}
-                      <span>{entry.year}</span>
-                    </div>
-                  </div>
-
-                  <h2 className="plate-heading mt-6 text-2xl font-bold tracking-[-0.025em] text-white sm:text-3xl md:text-[2.25rem]">
-                    {displayTitle}
-                  </h2>
-
-                  <p className="plate-copy mt-4 text-[15px] leading-relaxed text-slate-100/95 sm:text-base">
-                    {entry.summary}
-                  </p>
-
-                  {entry.tags && entry.tags.length > 0 && (
-                    <ul className="mt-6 mb-8 flex flex-wrap gap-2">
-                      {entry.tags.map((tag, tagIdx) => (
-                        <li
-                          key={tag}
-                          className={`rounded-md border border-white/18 bg-black/28 px-3 py-1 font-mono text-xs font-medium text-slate-100 ${
-                            tagIdx >= 4 ? 'hidden sm:inline-flex' : ''
-                          }`}
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className="rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums"
+                          style={{
+                            borderColor: `${entry.accentColor}55`,
+                            backgroundColor: `${entry.accentColor}16`,
+                            color: entry.accentColor,
+                          }}
                         >
-                          {tag}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                          {indexLabel}
+                        </span>
+                        <span className="font-mono text-[11px] uppercase tracking-wider text-slate-200">
+                          {entry.domain}
+                        </span>
+                      </div>
 
-                  <div className="mt-auto flex flex-wrap items-center gap-3 border-t border-white/14 pt-6 text-sm sm:pt-7">
-                    {entry.url && (
-                      <a
-                        href={entry.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex min-h-11 items-center gap-2 rounded-full border px-5 font-semibold text-white shadow-md transition-colors hover:brightness-115 motion-reduce:transition-none"
-                        style={{
-                          borderColor: entry.accentColor,
-                          backgroundColor: `${entry.accentColor}38`,
-                        }}
-                      >
-                        Live Demo
-                        <ArrowUpRight className="h-4 w-4" />
-                      </a>
+                      <div className="flex items-center gap-3 font-mono text-[11px] tabular-nums text-slate-200">
+                        {typeof entry.stars === 'number' && entry.stars > 0 && (
+                          <span className="inline-flex items-center gap-1 text-slate-100">
+                            <Star className="h-3.5 w-3.5 text-amber-400" />
+                            {entry.stars}
+                          </span>
+                        )}
+                        <span>{entry.year}</span>
+                      </div>
+                    </div>
+
+                    <h2 className="plate-heading mt-6 text-2xl font-bold tracking-[-0.025em] text-white sm:text-3xl md:text-[2.25rem]">
+                      {displayTitle}
+                    </h2>
+
+                    <p className="plate-copy mt-4 text-[15px] leading-relaxed text-slate-100/95 sm:text-base">
+                      {entry.summary}
+                    </p>
+
+                    {entry.tags && entry.tags.length > 0 && (
+                      <ul className="mt-6 mb-8 flex flex-wrap gap-2">
+                        {entry.tags.map((tag, tagIdx) => (
+                          <li
+                            key={tag}
+                            className={`rounded-md border border-white/18 bg-black/28 px-3 py-1 font-mono text-xs font-medium text-slate-100 ${
+                              tagIdx >= 4 ? 'hidden sm:inline-flex' : ''
+                            }`}
+                          >
+                            {tag}
+                          </li>
+                        ))}
+                      </ul>
                     )}
-                    {entry.repo && (
-                      <a
-                        href={entry.repo}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/22 bg-black/28 px-5 font-medium text-white transition-colors hover:border-white/45 hover:bg-black/40 motion-reduce:transition-none"
-                      >
-                        <Code2 className="h-4 w-4" />
-                        Source
-                      </a>
-                    )}
+
+                    <div className="mt-auto flex flex-wrap items-center gap-3 border-t border-white/14 pt-6 text-sm sm:pt-7">
+                      {entry.url && (
+                        <a
+                          href={entry.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex min-h-11 items-center gap-2 rounded-full border px-5 font-semibold text-white shadow-md transition-colors hover:brightness-115 motion-reduce:transition-none"
+                          style={{
+                            borderColor: entry.accentColor,
+                            backgroundColor: `${entry.accentColor}38`,
+                          }}
+                        >
+                          Live Demo
+                          <ArrowUpRight className="h-4 w-4" />
+                        </a>
+                      )}
+                      {entry.repo && (
+                        <a
+                          href={entry.repo}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/22 bg-black/28 px-5 font-medium text-white transition-colors hover:border-white/45 hover:bg-black/40 motion-reduce:transition-none"
+                        >
+                          <Code2 className="h-4 w-4" />
+                          Source
+                        </a>
+                      )}
+                    </div>
                   </div>
-                </div>
                 </article>
               </div>
             </section>
@@ -538,11 +532,11 @@ export function App() {
                     experiments, sharper systems, and brighter canvases in the year ahead.
                   </p>
 
-                  <div className="mt-auto flex flex-wrap items-center gap-3 border-t border-white/10 pt-6 text-sm sm:pt-7">
+                  <div className="mt-auto flex flex-wrap items-center gap-3 border-t border-white/14 pt-6 text-sm sm:pt-7">
                     <button
                       type="button"
                       onClick={() => jumpToEntry(entries[0].id)}
-                      className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-amber-300 bg-amber-400/20 px-5 font-medium text-white transition-colors hover:bg-amber-400/30"
+                      className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-amber-300 bg-amber-400/25 px-5 font-semibold text-white transition-colors hover:bg-amber-400/35"
                     >
                       <ArrowUp className="h-4 w-4" />
                       Back to Top
@@ -551,7 +545,7 @@ export function App() {
                       href="https://github.com/Dexter0013"
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/14 bg-white/[0.04] px-5 font-medium text-slate-200 transition-colors hover:border-white/30 hover:text-white"
+                      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/22 bg-black/28 px-5 font-medium text-white transition-colors hover:border-white/45 hover:bg-black/40"
                     >
                       GitHub
                       <ArrowUpRight className="h-4 w-4" />
