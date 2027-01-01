@@ -260,8 +260,8 @@ void main() {
       float ry = clamp(rt - tail, 0.0, 1.0);
       fPt = vec2(fCtr.x + (aSeed.z - 0.5) * 0.028, mix(-0.34, fCtr.y, ry));
       fVel = vec2(0.0, 1.0);
-      fLen = 0.14 * fd * uTan;
-      fWid = 0.036 * fd * uTan;
+      fLen = (0.14 * fd * uTan) / fFit;
+      fWid = (0.036 * fd * uTan) / fFit;
       fAlpha = smoothstep(0.0, 0.02, bt) * (1.0 - tail * 3.4) * step(0.72, fract(aSeed.x * 23.0)) * 0.95;
       sparkCol = mix(fCol, vec3(1.0, 0.97, 0.86), 0.78);
     } else {
@@ -272,8 +272,8 @@ void main() {
       float droop = ep * ep * 0.30;
       fPt = fCtr + fDir * (fMaxR * shellR * expR) + vec2(0.0, -droop);
       fVel = normalize(fDir * (1.0 - ep * 0.65) + vec2(0.0, -0.58 * ep) + vec2(0.0001));
-      fLen = mix(0.28, 0.095, ep) * (0.78 + 0.52 * aSeed.z) * fd * uTan;
-      fWid = mix(0.048, 0.028, ep) * (0.8 + 0.45 * aSeed.w) * fd * uTan;
+      fLen = (mix(0.28, 0.095, ep) * (0.78 + 0.52 * aSeed.z) * fd * uTan) / fFit;
+      fWid = (mix(0.048, 0.028, ep) * (0.8 + 0.45 * aSeed.w) * fd * uTan) / fFit;
       float tw = 0.48 + 0.52 * sin(uAmbientTime * 13.0 + aSeed.z * 43.0 + aSeed.x * 29.0);
       float fade = smoothstep(0.0, 0.04, ep) * smoothstep(1.0, 0.24, ep);
       fAlpha = fade * (ep > 0.48 ? tw : 1.0) * 0.98;

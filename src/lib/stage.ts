@@ -369,13 +369,13 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     }),
   });
 
-  const makeBakeTarget = (w: number, h: number) =>
+  const makeBakeTarget = (w: number, h: number, filter: number = gl.LINEAR) =>
     new RenderTarget(gl, {
       width: w,
       height: h,
       depth: false,
-      minFilter: gl.LINEAR,
-      magFilter: gl.LINEAR,
+      minFilter: filter,
+      magFilter: filter,
     });
 
   let paintPairs: { color: RenderTarget; flow: RenderTarget }[] = [];
@@ -383,7 +383,7 @@ export function mountWallStage(container: HTMLElement): StageHandle {
 
   const bakeAllScenes = (aspect: number) => {
     const safeAsp = Math.max(aspect, 0.25);
-    const bakeArea = isSmallScreen ? 110000 : 260000;
+    const bakeArea = isSmallScreen ? 130000 : 260000;
     const bh = Math.round(Math.sqrt(bakeArea / safeAsp));
     const bw = Math.max(64, Math.round(bh * safeAsp));
     const safeBh = Math.max(64, bh);
@@ -396,8 +396,9 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     paintPairs = [];
     bakeUniforms.uAsp.value = aspect;
     for (let s = 0; s < SCENE_COUNT; s++) {
-      const color = makeBakeTarget(bw, safeBh);
-      const flow = makeBakeTarget(bw, safeBh);
+      // Match Kaigan: NEAREST filtering prevents linear blending from smearing depth, flow & edges
+      const color = makeBakeTarget(bw, safeBh, gl.NEAREST);
+      const flow = makeBakeTarget(bw, safeBh, gl.NEAREST);
       bakeUniforms.uScene.value = s;
       bakeUniforms.uMode.value = 0;
       renderer.render({ scene: bakeMesh, target: color });
@@ -465,11 +466,11 @@ export function mountWallStage(container: HTMLElement): StageHandle {
   // Initial bake so textures exist before creating strokeMesh uniforms
   bakeAllScenes((container.clientWidth || window.innerWidth || 1) / (container.clientHeight || window.innerHeight || 1));
 
-  // Drastically cleaner, lighter mobile stroke budget (portrait screens have ~6x less area than desktop)
-  const strokeCount = isSmallScreen ? 2400 : 20000;
-  const fireworkCount = isSmallScreen ? 260 : 1800;
+  // Lean & crisp mobile stroke count (paired with NEAREST baking & 1:1 portrait uSize scaling)
+  const strokeCount = isSmallScreen ? 4200 : 20000;
+  const fireworkCount = isSmallScreen ? 360 : 1800;
   const strokeSegs = isSmallScreen ? 1 : 3;
-  const mobileSizeBoost = isSmallScreen ? 0.96 : 1.0;
+  const mobileSizeBoost = isSmallScreen ? 1.0 : 1.0;
   const strokeGeometry = createStrokeGeometry(gl, strokeCount, fireworkCount, strokeSegs);
 
   const strokeUniforms = {
@@ -571,7 +572,8 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     renderer.setSize(width, height);
     backdropUniforms.uResolution.value = [gl.drawingBufferWidth, gl.drawingBufferHeight];
     strokeUniforms.uAsp.value = asp;
-    strokeUniforms.uSize.value = Math.pow(portraitScale, -0.55) * mobileSizeBoost;
+    // Scale strokes near 1:1 with portrait framing shrink so small-screen structures never smear
+    strokeUniforms.uSize.value = Math.pow(portraitScale, -0.92) * mobileSizeBoost;
     writePerspective(projMatrix, asp, TAN, 0.1, 90);
 
     // Re-bake paintings only when aspect ratio changes noticeably
