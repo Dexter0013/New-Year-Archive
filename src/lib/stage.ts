@@ -465,11 +465,11 @@ export function mountWallStage(container: HTMLElement): StageHandle {
   // Initial bake so textures exist before creating strokeMesh uniforms
   bakeAllScenes((container.clientWidth || window.innerWidth || 1) / (container.clientHeight || window.innerHeight || 1));
 
-  // Kaigan-balanced mobile density: crisp strokes + low triangle count (1 segment on touch)
-  const strokeCount = isSmallScreen ? 5600 : 20000;
-  const fireworkCount = isSmallScreen ? 640 : 1800;
+  // Drastically cleaner, lighter mobile stroke budget (portrait screens have ~6x less area than desktop)
+  const strokeCount = isSmallScreen ? 2400 : 20000;
+  const fireworkCount = isSmallScreen ? 260 : 1800;
   const strokeSegs = isSmallScreen ? 1 : 3;
-  const mobileSizeBoost = isSmallScreen ? 1.32 : 1.0;
+  const mobileSizeBoost = isSmallScreen ? 0.96 : 1.0;
   const strokeGeometry = createStrokeGeometry(gl, strokeCount, fireworkCount, strokeSegs);
 
   const strokeUniforms = {
@@ -842,8 +842,8 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     strokeUniforms.uAmbientTime.value = ambientTime;
     strokeUniforms.uFinale.value = finaleW;
     strokeUniforms.uMix.value = activeMix;
-    strokeUniforms.uSpin.value = cfgA.spin;
-    strokeUniforms.uTurb.value = cfgA.turb;
+    strokeUniforms.uSpin.value = isSmallScreen ? cfgA.spin * 0.45 : cfgA.spin;
+    strokeUniforms.uTurb.value = isSmallScreen ? cfgA.turb * 0.35 : cfgA.turb;
     strokeUniforms.uVelocity.value = currentVelocity;
 
     renderer.render({ scene: backdropMesh });
