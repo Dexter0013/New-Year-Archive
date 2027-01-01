@@ -500,6 +500,108 @@ PaintSample paintWeb(vec2 p) {
   return o;
 }
 
+/* -------------------------------------------------------------------------
+ * 5 — New Year Finale (#fbbf24 champagne gold): Starbursts & Reflections
+ * Three blooming golden/rose/sky firework bursts radiating painted spark strokes
+ * above a shimmering midnight water horizon.
+ * ------------------------------------------------------------------------- */
+PaintSample paintNewYear(vec2 p) {
+  PaintSample o;
+  o.a = 1.0;
+  o.g = 0.0;
+
+  float hz = -0.34;
+  float n = fbm(p * 2.1 + 4.3);
+  float fine = fbm(p * 7.5 - 1.2);
+
+  // Deep midnight-velvet sky with subtle indigo-gold warmth
+  vec3 c = mix(vec3(0.024, 0.022, 0.068), vec3(0.055, 0.036, 0.11), ss(hz, 0.95, p.y + n * 0.2));
+  c += vec3(0.28, 0.16, 0.06) * exp(-((p.y - hz) * (p.y - hz)) * 8.0) * (0.6 + 0.4 * n);
+  o.f = normalize(vec2(1.0, (n - 0.5) * 0.32));
+  o.d = dep(18.5 + 2.5 * n);
+  o.s = 0.88;
+
+  // Ambient floating lantern sparks / distant stars
+  float starField = noise(p * 28.0 + 3.0);
+  if (p.y > hz && starField > 0.83) {
+    float tw = ss(0.83, 0.95, starField);
+    c = mix(c, vec3(1.0, 0.90, 0.66), tw * 0.9);
+    o.g = max(o.g, tw * 0.85);
+    o.d = dep(16.0);
+    o.s = 0.18;
+  }
+
+  // Three blooming firework bursts with outward radial flow tangents
+  for (int i = 0; i < 3; i++) {
+    vec2 ctr = i == 0 ? vec2(0.02, 0.28) : (i == 1 ? vec2(-0.88, 0.16) : vec2(0.86, 0.22));
+    float maxR = i == 0 ? 0.78 : (i == 1 ? 0.56 : 0.60);
+    vec3 burstCol = i == 0
+      ? vec3(1.0, 0.78, 0.26)  // champagne gold
+      : (i == 1 ? vec3(0.98, 0.48, 0.54) : vec3(0.42, 0.82, 1.0)); // rose gold / ice sky
+
+    vec2 q = p - ctr;
+    float r = length(q);
+    float ang = atan(q.y, q.x);
+    vec2 rad = q / max(r, 0.001);
+
+    float rn = r / maxR;
+    if (rn < 1.15) {
+      float rayCount = i == 0 ? 28.0 : 20.0;
+      float rayWave = 0.5 + 0.5 * cos(ang * rayCount + float(i) * 1.7 + n * 1.4);
+      float streak = ss(0.52, 0.96, rayWave) * ss(0.04, 0.18, rn) * ss(1.12, 0.25, rn);
+      float dash = ss(0.28, 0.72, noise(vec2(rn * 9.0, floor(ang / TAU * rayCount + 0.5) * 2.3)));
+
+      // Soft golden halo bloom around burst core
+      float bloom = exp(-rn * rn * 3.8);
+      c += burstCol * bloom * (i == 0 ? 0.55 : 0.38);
+
+      // Painted spark trails radiating outward
+      float spark = streak * (0.45 + 0.55 * dash);
+      if (spark > 0.14) {
+        vec3 tipCol = mix(burstCol, vec3(1.0, 0.96, 0.84), ss(0.0, 0.45, 1.0 - rn) * 0.7 + fine * 0.25);
+        c = mix(c, tipCol, clamp(spark * 1.25, 0.0, 1.0));
+        o.f = normalize(rad + vec2(0.0, -0.18 * rn)); // gentle gravity droop on spark tips
+        o.d = dep(mix(6.8, 4.2, rn) + float(i) * 0.6);
+        o.s = mix(0.22, 0.42, 1.0 - rn);
+        o.g = max(o.g, spark * 0.95);
+      }
+
+      // Bright white-gold core
+      float core = exp(-rn * rn * 38.0);
+      if (core > 0.1) {
+        c = mix(c, vec3(1.0, 0.97, 0.88), core);
+        o.g = max(o.g, core);
+        o.d = dep(5.0 + float(i) * 0.5);
+        o.s = 0.20;
+      }
+    }
+  }
+
+  // Shimmering midnight water reflecting the golden bursts below hz
+  if (p.y <= hz) {
+    float depthT = clamp((hz - p.y) / 0.85, 0.0, 1.0);
+    float rip = noise(vec2(p.x * 12.0, log(max(hz - p.y + 0.06, 0.05)) * 11.0));
+    float rip2 = noise(vec2(p.x * 22.0 + 3.0, (hz - p.y) * 28.0));
+    vec3 water = mix(vec3(0.032, 0.030, 0.088), vec3(0.015, 0.018, 0.052), depthT);
+    float goldRefl = exp(-(p.x * p.x) * 3.8) * ss(0.38, 0.78, rip * 0.7 + rip2 * 0.4);
+    float roseRefl = exp(-((p.x + 0.88) * (p.x + 0.88)) * 5.2) * ss(0.45, 0.82, rip2);
+    float skyRefl = exp(-((p.x - 0.86) * (p.x - 0.86)) * 5.2) * ss(0.45, 0.82, rip);
+
+    water = mix(water, vec3(1.0, 0.78, 0.30), goldRefl * (0.85 - 0.35 * depthT));
+    water = mix(water, vec3(0.98, 0.48, 0.56), roseRefl * 0.65);
+    water = mix(water, vec3(0.42, 0.82, 1.0), skyRefl * 0.65);
+
+    c = water;
+    o.f = normalize(vec2(1.0, (rip - 0.5) * 0.16));
+    o.d = dep(mix(12.0, 3.6, depthT));
+    o.s = mix(0.36, 0.74, depthT);
+    o.g = max(o.g, (goldRefl + roseRefl + skyRefl) * 0.45);
+  }
+
+  o.c = c;
+  return o;
+}
+
 void main() {
   vec2 p = (vUv * 2.0 - 1.0) * vec2(max(uAsp, 0.01), 1.0) * uOver;
   // Keep full composition framed consistently on narrow/portrait viewports (Kaigan trick)
@@ -514,8 +616,10 @@ void main() {
     o = paintAIML(p);
   } else if (uScene == 3) {
     o = paintSystems(p);
-  } else {
+  } else if (uScene == 4) {
     o = paintWeb(p);
+  } else {
+    o = paintNewYear(p);
   }
 
   if (uMode == 0) {

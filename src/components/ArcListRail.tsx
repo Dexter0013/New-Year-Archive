@@ -114,10 +114,10 @@ export const ArcListRail = forwardRef<ArcListRailHandle, ArcListRailProps>(
 
     return (
       <>
-        {/* Desktop (lg+): True semicircle rotating wheel along the right side of the card */}
+        {/* Desktop (xl+, >= 1280px): True semicircle rotating wheel along the right side of the card */}
         <nav
           aria-label="Archive domains carousel"
-          className="pointer-events-none fixed top-1/2 left-[calc(100%-160px)] z-20 hidden h-[380px] w-44 -translate-y-1/2 lg:block xl:left-[calc(100%-210px)] xl:w-52"
+          className="pointer-events-none fixed top-1/2 left-[min(calc(100%-210px),calc(50%+520px))] z-20 hidden h-[380px] w-52 -translate-y-1/2 xl:block"
         >
           {/* Exact D_RADIUS semicircle guide ring */}
           <div
@@ -132,7 +132,7 @@ export const ArcListRail = forwardRef<ArcListRailHandle, ArcListRailProps>(
           />
 
           {/* Rotary dial arrows tucked right inside the semicircle hub */}
-          <div className="pointer-events-auto absolute top-1/2 left-[76px] z-10 flex -translate-y-1/2 flex-col items-center gap-2 xl:left-[104px]">
+          <div className="pointer-events-auto absolute top-1/2 left-[104px] z-10 flex -translate-y-1/2 flex-col items-center gap-2">
             <button
               type="button"
               onClick={onPrev}
@@ -168,7 +168,7 @@ export const ArcListRail = forwardRef<ArcListRailHandle, ArcListRailProps>(
                   }
                   aria-current={isActive ? 'true' : undefined}
                   onClick={() => handleItemClick(i)}
-                  className="absolute top-1/2 left-0 origin-left cursor-pointer whitespace-nowrap text-left text-sm font-medium tracking-tight will-change-transform xl:text-lg"
+                  className="font-display absolute top-1/2 left-0 origin-left cursor-pointer whitespace-nowrap text-left text-lg font-semibold tracking-tight will-change-transform"
                   style={{
                     color: isActive ? '#ffffff' : 'rgba(226, 232, 240, 0.52)',
                     textShadow: isActive ? `0 0 28px ${item.accentColor}88` : 'none',
@@ -181,10 +181,10 @@ export const ArcListRail = forwardRef<ArcListRailHandle, ArcListRailProps>(
           </div>
         </nav>
 
-        {/* Mobile / Tablet (< lg): True semicircle rotating arch below the card */}
+        {/* Mobile / Tablet (< xl, < 1280px): True semicircle rotating arch below the card (zero overlap on 1024px tablets) */}
         <nav
           aria-label="Archive domains carousel"
-          className="pointer-events-none fixed inset-x-0 bottom-2 z-20 flex h-24 items-start justify-center lg:hidden"
+          className="pointer-events-none fixed inset-x-0 bottom-2 z-20 flex h-24 items-start justify-center xl:hidden"
         >
           {/* Exact M_RADIUS semicircle guide ring */}
           <div
@@ -235,7 +235,7 @@ export const ArcListRail = forwardRef<ArcListRailHandle, ArcListRailProps>(
                   }
                   aria-current={isActive ? 'true' : undefined}
                   onClick={() => handleItemClick(i)}
-                  className="absolute top-2.5 left-1/2 origin-center cursor-pointer whitespace-nowrap text-xs font-medium tracking-tight will-change-transform"
+                  className="font-display absolute top-2.5 left-1/2 origin-center cursor-pointer whitespace-nowrap text-xs font-semibold tracking-tight will-change-transform"
                   style={{
                     color: isActive ? '#ffffff' : 'rgba(226, 232, 240, 0.52)',
                     textShadow: isActive ? `0 0 22px ${item.accentColor}88` : 'none',

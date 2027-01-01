@@ -34,7 +34,7 @@ export interface StageHandle {
   destroy: () => void;
 }
 
-const SCENE_COUNT = 5;
+const SCENE_COUNT = 6;
 const OVER = 1.22;
 const TAN = 0.5;
 const DOLLY_L = 9.5;
@@ -60,6 +60,8 @@ const SCENE_CONFIG: {
   { bg: [0.018, 0.044, 0.046], P: [0.018, 1.15, 0.08, 0.82], spin: 1.1, turb: 1.05 },
   // 4: Web — Horizon Currents
   { bg: [0.022, 0.052, 0.110], P: [0.04, 1.10, 0.22, 1.0], spin: 1.9, turb: 0.85 },
+  // 5: New Year 2027 Finale — Golden Starbursts & Reflections
+  { bg: [0.022, 0.020, 0.048], P: [0.14, 1.18, 0.24, 0.96], spin: 2.3, turb: 1.15 },
 ];
 
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -264,10 +266,10 @@ function deleteTarget(gl: OGLRenderingContext, target: RenderTarget) {
 export function mountWallStage(container: HTMLElement): StageHandle {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-  const isTouchDevice = window.innerWidth < 640;
+  const isSmallScreen = window.innerWidth < 768 || !finePointer;
 
   const renderer = new Renderer({
-    dpr: Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.25 : 2),
+    dpr: Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1.15 : 2),
     alpha: false,
     antialias: false,
     powerPreference: 'high-performance',
@@ -280,10 +282,11 @@ export function mountWallStage(container: HTMLElement): StageHandle {
   canvas.style.display = 'block';
   container.replaceChildren(canvas);
 
-  // Bake procedural 8-row brushstroke atlas once (Kaigan BRUSH_FS)
+  // Bake procedural 8-row brushstroke atlas once (256px on small/touch for 4x faster startup)
+  const brushSize = isSmallScreen ? 256 : 512;
   const brushTarget = new RenderTarget(gl, {
-    width: 512,
-    height: 512,
+    width: brushSize,
+    height: brushSize,
     depth: false,
     minFilter: gl.LINEAR,
     magFilter: gl.LINEAR,
@@ -331,7 +334,8 @@ export function mountWallStage(container: HTMLElement): StageHandle {
 
   const bakeAllScenes = (aspect: number) => {
     const safeAsp = Math.max(aspect, 0.25);
-    const bh = Math.round(Math.sqrt(260000 / safeAsp));
+    const bakeArea = isSmallScreen ? 110000 : 260000;
+    const bh = Math.round(Math.sqrt(bakeArea / safeAsp));
     const bw = Math.max(64, Math.round(bh * safeAsp));
     const safeBh = Math.max(64, bh);
 
@@ -411,9 +415,10 @@ export function mountWallStage(container: HTMLElement): StageHandle {
   // Initial bake so textures exist before creating strokeMesh uniforms
   bakeAllScenes((container.clientWidth || window.innerWidth || 1) / (container.clientHeight || window.innerHeight || 1));
 
-  // Uniform stroke count and segments across all viewports (resolution scales adaptively instead)
-  const strokeCount = 20000;
-  const strokeSegs = 3;
+  // Scale stroke density down on small/touch screens with slight size boost so visual fullness matches
+  const strokeCount = isSmallScreen ? 8000 : 20000;
+  const strokeSegs = isSmallScreen ? 2 : 3;
+  const mobileSizeBoost = isSmallScreen ? 1.26 : 1.0;
   const strokeGeometry = createStrokeGeometry(gl, strokeCount, strokeSegs);
 
   const strokeUniforms = {
@@ -500,8 +505,8 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     lastW = width;
     lastH = height;
 
-    const baseDpr = Math.min(window.devicePixelRatio || 1, 2);
-    const pxBudget = width < 640 ? 1.3e6 : 2.5e6;
+    const baseDpr = Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1.25 : 2);
+    const pxBudget = width < 768 ? 0.85e6 : 2.5e6;
     const cap = Math.sqrt(pxBudget / Math.max(width * height * baseDpr * baseDpr, 1));
     renderer.dpr = Math.max(0.5, baseDpr * Math.min(1, cap) * dprScale);
 
@@ -510,11 +515,11 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     renderer.setSize(width, height);
     backdropUniforms.uResolution.value = [gl.drawingBufferWidth, gl.drawingBufferHeight];
     strokeUniforms.uAsp.value = asp;
-    strokeUniforms.uSize.value = Math.pow(portraitScale, -0.55);
+    strokeUniforms.uSize.value = Math.pow(portraitScale, -0.55) * mobileSizeBoost;
     writePerspective(projMatrix, asp, TAN, 0.1, 90);
 
-    // Re-bake paintings when aspect ratio changes so framing stays consistent across resizes
-    if (Math.abs(asp - bakedAsp) > 0.04) {
+    // Re-bake paintings only when aspect ratio changes noticeably
+    if (Math.abs(asp - bakedAsp) > 0.08) {
       bakeAllScenes(asp);
     }
     syncCallback?.();
@@ -594,6 +599,8 @@ export function mountWallStage(container: HTMLElement): StageHandle {
   window.addEventListener('blur', endPress);
 
   const stepStir = (dt: number, dx: number, dy: number) => {
+    // Skip the 1,296-cell grid update completely when idle with no active displacement
+    if (!pointerMoved && !stirDirty) return;
     const mxg = (pointerX * 0.5 + 0.5) * GW;
     const myg = (pointerY * 0.5 + 0.5) * GH;
     const amp = Math.min(1, dt * 60);
@@ -662,11 +669,13 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     lastTime = now;
     if (!reducedMotion) elapsed += dt;
 
-    // Kaigan adaptive resolution scaler: reduce DPR if frames drop below ~38fps, never drop strokes
-    if (raw < 0.2 && ++seenFrames > 30) {
-      slowFrame = mix(slowFrame, raw, 0.05);
-      if (seenFrames > 90 && slowFrame > 0.026 && dprScale > 0.6) {
-        dprScale = Math.max(0.6, dprScale * 0.85);
+    // Adaptive resolution scaler: react faster on small/mobile screens
+    const warmup = isSmallScreen ? 45 : 90;
+    const frameBudget = isSmallScreen ? 0.024 : 0.026;
+    if (raw < 0.2 && ++seenFrames > 20) {
+      slowFrame = mix(slowFrame, raw, 0.06);
+      if (seenFrames > warmup && slowFrame > frameBudget && dprScale > 0.55) {
+        dprScale = Math.max(0.55, dprScale * 0.85);
         seenFrames = 0;
         resize(true);
       }

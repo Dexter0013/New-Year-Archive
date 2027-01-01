@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ArrowUpRight, Code2, Star } from 'lucide-react';
+import { ArrowUp, ArrowUpRight, Code2, Sparkles, Star } from 'lucide-react';
 import { ArcListRail, type ArcListRailHandle } from './components/ArcListRail';
 import { mountWallStage, type StageHandle } from './lib/stage';
 
@@ -28,6 +28,10 @@ const TITLE_OVERRIDES: Record<string, string> = {
   'Arcane Builder Copy': 'Arcane Builder',
   'ewaste fastapi': 'E-Waste Detection API',
 };
+
+const FINALE_ID = 'new-year-2027';
+const FINALE_ACCENT = '#fbbf24';
+const FINALE_SCENE = 5;
 
 export function App() {
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -61,12 +65,13 @@ export function App() {
         if (cancelled) return;
         setEntries(data);
         if (data.length > 0) {
-          wallRef.current?.setStops(
-            data.map((item) => ({
+          wallRef.current?.setStops([
+            ...data.map((item) => ({
               scene: DOMAIN_SCENE_INDEX[item.domain] ?? 4,
               accent: item.accentColor,
             })),
-          );
+            { scene: FINALE_SCENE, accent: FINALE_ACCENT },
+          ]);
           setActiveId(data[0].id);
         }
       })
@@ -139,11 +144,8 @@ export function App() {
       const id = bestSec.dataset.entryId;
       if (!id || id === lastActiveId) return;
 
-      const match = entries.find((item) => item.id === id);
-      if (match) {
-        lastActiveId = match.id;
-        setActiveId(match.id);
-      }
+      lastActiveId = id;
+      setActiveId(id);
     };
 
     const wall = wallRef.current;
@@ -217,57 +219,31 @@ export function App() {
     scrollAnimRef.current = window.requestAnimationFrame(step);
   };
 
-  const finePointerRef = useRef(false);
-  const reducedMotionRef = useRef(false);
-
-  useEffect(() => {
-    finePointerRef.current = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-    reducedMotionRef.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }, []);
-
-  const handlePlatePointerMove = (e: React.PointerEvent<HTMLElement>) => {
-    if (!finePointerRef.current) return;
-    const el = e.currentTarget;
-    const rect = el.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const nx = x / Math.max(rect.width, 1);
-    const ny = y / Math.max(rect.height, 1);
-    el.style.setProperty('--mx', `${x.toFixed(1)}px`);
-    el.style.setProperty('--my', `${y.toFixed(1)}px`);
-    if (!reducedMotionRef.current) {
-      el.style.setProperty('--ry', `${((nx - 0.5) * 5.2).toFixed(2)}deg`);
-      el.style.setProperty('--rx', `${((0.5 - ny) * 4.4).toFixed(2)}deg`);
-    }
-  };
-
-  const handlePlatePointerLeave = (e: React.PointerEvent<HTMLElement>) => {
-    const el = e.currentTarget;
-    el.style.setProperty('--rx', '0deg');
-    el.style.setProperty('--ry', '0deg');
-    el.style.setProperty('--mx', '50%');
-    el.style.setProperty('--my', '25%');
-  };
-
-  const activeIndex = entries.findIndex((e) => e.id === activeId);
+  const pageIds = useMemo(
+    () => [...entries.map((e) => e.id), ...(entries.length > 0 ? [FINALE_ID] : [])],
+    [entries],
+  );
+  const activeIndex = pageIds.indexOf(activeId ?? '');
   const safeIndex = activeIndex >= 0 ? activeIndex : 0;
   const activeEntry = entries[safeIndex];
-  const counterLabel = `${String(safeIndex + 1).padStart(2, '0')} / ${String(entries.length).padStart(2, '0')}`;
+  const isFinaleActive = activeId === FINALE_ID;
+  const activeAccent = isFinaleActive ? FINALE_ACCENT : activeEntry?.accentColor ?? '#38bdf8';
+  const counterLabel = `${String(safeIndex + 1).padStart(2, '0')} / ${String(pageIds.length).padStart(2, '0')}`;
 
   const goPrev = () => {
-    if (!entries.length) return;
-    const prevIdx = (safeIndex - 1 + entries.length) % entries.length;
-    jumpToEntry(entries[prevIdx].id);
+    if (!pageIds.length) return;
+    const prevIdx = (safeIndex - 1 + pageIds.length) % pageIds.length;
+    jumpToEntry(pageIds[prevIdx]);
   };
 
   const goNext = () => {
-    if (!entries.length) return;
-    const nextIdx = (safeIndex + 1) % entries.length;
-    jumpToEntry(entries[nextIdx].id);
+    if (!pageIds.length) return;
+    const nextIdx = (safeIndex + 1) % pageIds.length;
+    jumpToEntry(pageIds[nextIdx]);
   };
 
   useEffect(() => {
-    if (!entries.length) return;
+    if (!pageIds.length) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && /INPUT|TEXTAREA|SELECT/.test(target.tagName)) return;
@@ -275,35 +251,46 @@ export function App() {
 
       if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
         e.preventDefault();
-        const idx = entries.findIndex((item) => item.id === activeId);
+        const idx = pageIds.indexOf(activeId ?? '');
         const cur = idx >= 0 ? idx : 0;
-        jumpToEntry(entries[(cur + 1) % entries.length].id);
+        jumpToEntry(pageIds[(cur + 1) % pageIds.length]);
       } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
         e.preventDefault();
-        const idx = entries.findIndex((item) => item.id === activeId);
+        const idx = pageIds.indexOf(activeId ?? '');
         const cur = idx >= 0 ? idx : 0;
-        jumpToEntry(entries[(cur - 1 + entries.length) % entries.length].id);
+        jumpToEntry(pageIds[(cur - 1 + pageIds.length) % pageIds.length]);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [entries, activeId]);
+  }, [pageIds, activeId]);
 
   const arcItems = useMemo(
-    () =>
-      entries.map((entry, idx) => ({
+    () => [
+      ...entries.map((entry, idx) => ({
         id: entry.id,
         label: entry.domain,
         indexLabel: String(idx + 1).padStart(2, '0'),
         accentColor: entry.accentColor,
       })),
+      ...(entries.length > 0
+        ? [
+            {
+              id: FINALE_ID,
+              label: '2027',
+              indexLabel: String(entries.length + 1).padStart(2, '0'),
+              accentColor: FINALE_ACCENT,
+            },
+          ]
+        : []),
+    ],
     [entries],
   );
 
   return (
     <div
       className="relative min-h-screen text-slate-100"
-      style={{ '--active-accent': activeEntry?.accentColor ?? '#38bdf8' } as CSSProperties}
+      style={{ '--active-accent': activeAccent } as CSSProperties}
     >
       <div ref={stageRef} className="wall-stage" aria-hidden="true" />
       <div className="wall-vignette" aria-hidden="true" />
@@ -389,17 +376,14 @@ export function App() {
               data-entry-id={entry.id}
               className="relative min-h-[145svh] snap-center"
             >
-              <div className="sticky top-0 flex min-h-[100svh] items-center justify-center px-5 pt-20 pb-24 lg:py-20">
+              <div className="sticky top-0 flex min-h-[100svh] items-center justify-center px-5 pt-20 pb-28 xl:py-20">
                 <article
                   style={plateStyle}
-                  onPointerMove={handlePlatePointerMove}
-                  onPointerLeave={handlePlatePointerLeave}
-                  className={`archive-plate flex min-h-[310px] w-full max-w-3xl flex-col rounded-3xl sm:min-h-[360px] ${
+                  className={`archive-plate flex min-h-[280px] w-full max-w-3xl flex-col rounded-3xl sm:min-h-[360px] ${
                     isActive ? 'border-white/25 opacity-100' : 'border-white/10 opacity-60'
                   }`}
                 >
                   <div className="glass-refract" aria-hidden="true" />
-                  <div className="glass-glint" aria-hidden="true" />
                   {/* Top prismatic accent hairline */}
                   <div
                     aria-hidden="true"
@@ -438,11 +422,11 @@ export function App() {
                     </div>
                   </div>
 
-                  <h2 className="mt-6 text-2xl font-semibold tracking-tight text-white sm:text-3xl md:text-[2.1rem]">
+                  <h2 className="plate-heading mt-6 text-2xl font-bold tracking-[-0.025em] text-white sm:text-3xl md:text-[2.25rem]">
                     {displayTitle}
                   </h2>
 
-                  <p className="mt-4 text-[15px] leading-relaxed text-slate-300/90 sm:text-base">
+                  <p className="plate-copy mt-4 text-[15px] leading-relaxed text-slate-100/95 sm:text-base">
                     {entry.summary}
                   </p>
 
@@ -451,7 +435,7 @@ export function App() {
                       {entry.tags.map((tag, tagIdx) => (
                         <li
                           key={tag}
-                          className={`rounded-md border border-white/10 bg-white/[0.04] px-3 py-1 font-mono text-xs text-slate-300 ${
+                          className={`rounded-md border border-white/18 bg-black/28 px-3 py-1 font-mono text-xs font-medium text-slate-100 ${
                             tagIdx >= 4 ? 'hidden sm:inline-flex' : ''
                           }`}
                         >
@@ -461,16 +445,16 @@ export function App() {
                     </ul>
                   )}
 
-                  <div className="mt-auto flex flex-wrap items-center gap-3 border-t border-white/10 pt-6 text-sm sm:pt-7">
+                  <div className="mt-auto flex flex-wrap items-center gap-3 border-t border-white/14 pt-6 text-sm sm:pt-7">
                     {entry.url && (
                       <a
                         href={entry.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex min-h-11 items-center gap-2 rounded-full border px-5 font-medium text-white transition-colors hover:brightness-110 motion-reduce:transition-none"
+                        className="inline-flex min-h-11 items-center gap-2 rounded-full border px-5 font-semibold text-white shadow-md transition-colors hover:brightness-115 motion-reduce:transition-none"
                         style={{
                           borderColor: entry.accentColor,
-                          backgroundColor: `${entry.accentColor}26`,
+                          backgroundColor: `${entry.accentColor}38`,
                         }}
                       >
                         Live Demo
@@ -482,7 +466,7 @@ export function App() {
                         href={entry.repo}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] px-5 font-medium text-slate-200 transition-colors hover:border-white/30 hover:text-white motion-reduce:transition-none"
+                        className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/22 bg-black/28 px-5 font-medium text-white transition-colors hover:border-white/45 hover:bg-black/40 motion-reduce:transition-none"
                       >
                         <Code2 className="h-4 w-4" />
                         Source
@@ -495,6 +479,89 @@ export function App() {
             </section>
           );
         })}
+
+        {entries.length > 0 && (
+          <section
+            key={FINALE_ID}
+            data-entry-id={FINALE_ID}
+            className="relative min-h-[145svh] snap-center"
+          >
+            <div className="sticky top-0 flex min-h-[100svh] items-center justify-center px-5 pt-20 pb-28 xl:py-20">
+              <article
+                style={{ '--plate-accent': FINALE_ACCENT } as CSSProperties}
+                className={`archive-plate flex min-h-[280px] w-full max-w-3xl flex-col rounded-3xl sm:min-h-[360px] ${
+                  isFinaleActive ? 'border-amber-200/35 opacity-100' : 'border-white/10 opacity-60'
+                }`}
+              >
+                <div className="glass-refract" aria-hidden="true" />
+                <div
+                  aria-hidden="true"
+                  className="relative z-10 h-[2px] w-full"
+                  style={{
+                    background:
+                      'linear-gradient(90deg, #fbbf24, rgba(255,255,255,0.7) 35%, rgba(244,114,182,0.45) 68%, transparent)',
+                  }}
+                />
+
+                <div className="relative z-10 flex flex-1 flex-col p-7 sm:p-10 md:p-12">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className="rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums"
+                        style={{
+                          borderColor: `${FINALE_ACCENT}66`,
+                          backgroundColor: `${FINALE_ACCENT}1f`,
+                          color: FINALE_ACCENT,
+                        }}
+                      >
+                        {String(entries.length + 1).padStart(2, '0')}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-amber-200/90">
+                        New Year Archive
+                      </span>
+                    </div>
+
+                    <span className="font-mono text-[11px] tabular-nums text-amber-200/75">
+                      2026 → 2027
+                    </span>
+                  </div>
+
+                  <h2 className="plate-heading mt-6 text-3xl font-bold tracking-[-0.025em] text-white sm:text-4xl md:text-[2.75rem]">
+                    Happy New Year{' '}
+                    <span className="bg-gradient-to-r from-amber-200 via-amber-400 to-rose-300 bg-clip-text text-transparent">
+                      2027
+                    </span>
+                  </h2>
+
+                  <p className="plate-copy mt-4 mb-8 max-w-xl text-[15px] leading-relaxed text-slate-100/95 sm:text-base">
+                    {entries.length} builds archived from the year behind. Here&apos;s to shipping bolder
+                    experiments, sharper systems, and brighter canvases in the year ahead.
+                  </p>
+
+                  <div className="mt-auto flex flex-wrap items-center gap-3 border-t border-white/10 pt-6 text-sm sm:pt-7">
+                    <button
+                      type="button"
+                      onClick={() => jumpToEntry(entries[0].id)}
+                      className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-amber-300 bg-amber-400/20 px-5 font-medium text-white transition-colors hover:bg-amber-400/30"
+                    >
+                      <ArrowUp className="h-4 w-4" />
+                      Back to Top
+                    </button>
+                    <a
+                      href="https://github.com/Dexter0013"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/14 bg-white/[0.04] px-5 font-medium text-slate-200 transition-colors hover:border-white/30 hover:text-white"
+                    >
+                      GitHub
+                      <ArrowUpRight className="h-4 w-4" />
+                    </a>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </section>
+        )}
       </main>
     </div>
   );
