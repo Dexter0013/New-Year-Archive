@@ -95,6 +95,9 @@ uniform float uVelocity;
 uniform float uFocusY;
 uniform float uFinale;
 uniform float uAmbientAmp;
+uniform sampler2D uColorA;
+uniform sampler2D uColorB;
+uniform float uMix;
 
 varying vec2 vUv;
 
@@ -123,7 +126,12 @@ void main() {
   float sheenGlow = sheen * sheen * sheen * 0.05 * uAmbientAmp;
 
   vec3 base = vec3(0.0235, 0.0314, 0.0549); // #06080e
-  vec3 color = base + uAccent * (pool1 + pool2 + sheenGlow);
+  // Toned underpaint behind the brushstrokes (like a primed canvas) so fine/small strokes
+  // never leave black gaps on mobile or during transitions
+  vec3 underA = texture2D(uColorA, uv).rgb;
+  vec3 underB = texture2D(uColorB, uv).rgb;
+  vec3 underpaint = mix(underA, underB, smoothstep(0.0, 1.0, uMix)) * 0.78;
+  vec3 color = mix(base, underpaint, 0.92) + uAccent * (pool1 * 0.45 + pool2 * 0.35 + sheenGlow);
 
   // Synced radial flash bloom behind the animated New Year 2027 firework bursts
   if (uFinale > 0.005) {
@@ -445,6 +453,9 @@ export function mountWallStage(container: HTMLElement): StageHandle {
   writeLookAt(viewMatrix, 0, 0, 0, 0, 0, -PIVOT);
   writePerspective(projMatrix, 1, TAN, 0.1, 90);
 
+  // Initial bake so textures exist before creating backdrop & stroke uniforms
+  bakeAllScenes((container.clientWidth || window.innerWidth || 1) / (container.clientHeight || window.innerHeight || 1));
+
   const backdropUniforms = {
     uTime: { value: 0 },
     uResolution: { value: [1, 1] },
@@ -454,6 +465,9 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     uFocusY: { value: 0.4 },
     uFinale: { value: 0 },
     uAmbientAmp: { value: isSmallScreen ? 0 : 1 },
+    uColorA: { value: paintPairs[4].color.texture },
+    uColorB: { value: paintPairs[4].color.texture },
+    uMix: { value: 0 },
   };
 
   const backdropMesh = new Mesh(gl, {
@@ -466,9 +480,6 @@ export function mountWallStage(container: HTMLElement): StageHandle {
       depthWrite: false,
     }),
   });
-
-  // Initial bake so textures exist before creating strokeMesh uniforms
-  bakeAllScenes((container.clientWidth || window.innerWidth || 1) / (container.clientHeight || window.innerHeight || 1));
 
   // Finer, crisper mobile brushstrokes with fast 1-segment quads
   const strokeCount = isSmallScreen ? 6800 : 20000;
@@ -839,6 +850,9 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     backdropUniforms.uScroll.value = currentScroll;
     backdropUniforms.uVelocity.value = currentVelocity;
     backdropUniforms.uFocusY.value = currentFocusY;
+    backdropUniforms.uColorA.value = pairA.color.texture;
+    backdropUniforms.uColorB.value = pairB.color.texture;
+    backdropUniforms.uMix.value = activeMix;
     const finaleW = mix(sA === 5 ? 1 : 0, sB === 5 ? 1 : 0, ss(0.15, 0.85, activeMix));
     backdropUniforms.uFinale.value = finaleW;
 
