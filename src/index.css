@@ -257,7 +257,7 @@ a {
 /* Lighter, sharper hero rendering on small/touch screens and reduced-motion setups */
 @media (max-width: 767px), (pointer: coarse), (prefers-reduced-motion: reduce) {
   .hero-title {
-    letter-spacing: 0.03em;
+    letter-spacing: 0.02em;
     transform: none;
   }
 

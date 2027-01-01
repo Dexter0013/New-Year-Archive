@@ -422,21 +422,21 @@ export function App() {
           >
             <div className="flex min-h-[100svh] flex-col items-center justify-center px-3 pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))] pb-[max(2rem,env(safe-area-inset-bottom))] text-center sm:px-8 xl:sticky xl:top-0">
               <div className="relative flex w-full max-w-7xl flex-col items-center px-1 py-6 sm:px-8 sm:py-10">
-                <h1 className="hero-title whitespace-nowrap text-[clamp(1.18rem,4.9vw,4.75rem)] leading-[1.06] font-black">
+                <h1 className="hero-title whitespace-nowrap text-[clamp(1.52rem,5.6vw,4.75rem)] leading-[1.06] font-black">
                   <span className="hero-glass-text">Deepraj</span>{' '}
                   <span className="hero-glass-accent">Archive</span>
                 </h1>
 
-                <p className="plate-copy mt-4 max-w-md text-sm leading-relaxed font-medium text-teal-50 sm:mt-5 sm:max-w-xl sm:text-lg">
+                <p className="plate-copy mt-4 max-w-md text-base leading-relaxed font-medium text-teal-50 sm:mt-5 sm:max-w-xl sm:text-lg">
                   A year of Edge AI, WebGL shaders, AI/ML, and web engineering, branching out over
                   living procedural brushstrokes.
                 </p>
 
-                <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5 sm:mt-8 sm:gap-3">
+                <div className="mt-7 flex flex-wrap items-center justify-center gap-3 sm:mt-8">
                   <button
                     type="button"
                     onClick={() => jumpToEntry(entries[0].id)}
-                    className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-teal-200/70 bg-[#14f1d9]/20 px-6 text-sm font-semibold text-white transition-colors hover:bg-[#14f1d9]/32"
+                    className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-teal-200/70 bg-[#14f1d9]/20 px-6 text-[15px] font-semibold text-white transition-colors hover:bg-[#14f1d9]/32"
                   >
                     Enter Archive
                     <ArrowDown className="h-4 w-4" />
@@ -445,7 +445,7 @@ export function App() {
                     href="https://github.com/Dexter0013"
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex min-h-11 items-center gap-2 rounded-full border border-teal-100/30 bg-[#041418]/78 px-5 text-sm font-medium text-white shadow-md transition-colors hover:border-teal-100/60 hover:bg-[#072229]/90"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-full border border-teal-100/30 bg-[#041418]/78 px-5 text-[15px] font-medium text-white shadow-md transition-colors hover:border-teal-100/60 hover:bg-[#072229]/90"
                   >
                     GitHub
                     <ArrowUpRight className="h-4 w-4" />
