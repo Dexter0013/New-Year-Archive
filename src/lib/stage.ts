@@ -470,11 +470,11 @@ export function mountWallStage(container: HTMLElement): StageHandle {
   // Initial bake so textures exist before creating strokeMesh uniforms
   bakeAllScenes((container.clientWidth || window.innerWidth || 1) / (container.clientHeight || window.innerHeight || 1));
 
-  // Balanced mobile brushstroke budget (full coverage with fast 1-segment quads)
+  // Finer, crisper mobile brushstrokes with fast 1-segment quads
   const strokeCount = isSmallScreen ? 6800 : 20000;
   const fireworkCount = isSmallScreen ? 480 : 1800;
   const strokeSegs = isSmallScreen ? 1 : 3;
-  const mobileSizeBoost = isSmallScreen ? 1.08 : 1.0;
+  const mobileSizeBoost = isSmallScreen ? 0.78 : 1.0;
   const strokeGeometry = createStrokeGeometry(gl, strokeCount, fireworkCount, strokeSegs);
 
   const strokeUniforms = {
@@ -578,8 +578,8 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     renderer.setSize(width, height);
     backdropUniforms.uResolution.value = [gl.drawingBufferWidth, gl.drawingBufferHeight];
     strokeUniforms.uAsp.value = asp;
-    // Balanced portrait scaling: keeps details crisp without patchy holes
-    strokeUniforms.uSize.value = Math.pow(portraitScale, -0.78) * mobileSizeBoost;
+    // Smaller portrait brush strokes for crisper detail on narrow screens
+    strokeUniforms.uSize.value = Math.pow(portraitScale, -0.82) * mobileSizeBoost;
     writePerspective(projMatrix, asp, TAN, 0.1, 90);
 
     // Re-bake paintings only when aspect ratio changes noticeably
@@ -787,8 +787,8 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     let activeMix = 0;
 
     if (stops.length > 0) {
-      // Compact/mobile screens get a much shorter, brisker morph so transitions finish inside a single swipe
-      const morphRate = isCompact ? 10.5 : 4.2;
+      // Compact/mobile screens: brisk yet smooth morph so fast swipes stay clean without snapping
+      const morphRate = isCompact ? 8.5 : 4.2;
       const diff = targetIdx - currentIdx;
       currentIdx += diff * (1 - Math.exp(-dt * morphRate));
       if (Math.abs(diff) < 0.0008) currentIdx = targetIdx;
