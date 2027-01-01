@@ -88,89 +88,182 @@ float dep(float d) {
 }
 
 /* -------------------------------------------------------------------------
- * 0 — Edge AI (#22d3ee cyan): Microcontroller Core
- * Concentric glowing silicon rings, radial bus traces, pulsing edge nodes.
+ * 0 — Edge AI (#22d3ee cyan): Luminous City & Swirling Sky
+ * Kaigan-inspired painterly cityscape combining the swirling streamfunction
+ * sky of swirl with bold nocturnal skyline silhouettes and water reflections.
  * ------------------------------------------------------------------------- */
+float cityPsi(vec2 p) {
+  float s = p.y * 1.05 + 0.09 * sin(p.x * 2.2 + 0.5) + 0.05 * sin(p.x * 4.5 + p.y * 2.8);
+  vec2 a = p - vec2(-0.14, 0.54);
+  vec2 b = p - vec2(0.62, 0.42);
+  s += 0.58 * exp(-dot(a, a) * 6.5) - 0.42 * exp(-dot(b, b) * 9.5);
+  vec2 orb = p - vec2(0.22, 0.48);
+  s += 0.72 * exp(-dot(orb, orb) * 9.0);
+  return s;
+}
+
 PaintSample paintEdgeAI(vec2 p) {
   PaintSample o;
   o.a = 1.0;
   o.g = 0.0;
 
-  vec2 ctr = vec2(0.14, 0.04);
-  vec2 q = p - ctr;
-  float r = length(q);
-  float ang = atan(q.y, q.x);
-  vec2 rad = q / max(r, 0.001);
-  vec2 tang = vec2(-rad.y, rad.x);
+  float hz = -0.10;
+  vec2 orb = vec2(0.22, 0.48);
+  vec3 accent = vec3(0.133, 0.827, 0.933);   // #22d3ee
+  vec3 cyanIce = vec3(0.68, 0.96, 1.0);
+  vec3 amber = vec3(1.0, 0.76, 0.34);
+  vec3 violet = vec3(0.56, 0.30, 0.84);
 
-  float n = fbm(p * 2.2 + 3.0);
-  float fine = fbm(p * 8.0 - 1.5);
+  float n = fbm(p * vec2(2.0, 3.6) + 1.2);
+  float m = fbm(p * 6.2 - 0.8);
 
-  // Dark slate-obsidian silicon substrate
-  vec3 c = mix(vec3(0.018, 0.036, 0.062), vec3(0.035, 0.11, 0.16), ss(1.4, 0.15, r) * (0.65 + 0.35 * n));
-  o.f = normalize(tang + rad * 0.18 * (n - 0.5));
-  o.d = dep(14.5 + 3.0 * n);
-  o.s = 0.85;
+  if (p.y > hz) {
+    // 1. Swirling Kaigan streamfunction sky (deep midnight -> teal -> #22d3ee ribbons)
+    float E = 0.008;
+    float s = cityPsi(p);
+    vec2 g = vec2(cityPsi(p + vec2(E, 0.0)) - s, cityPsi(p + vec2(0.0, E)) - s) / E;
+    vec2 f = normalize(vec2(g.y, -g.x) + vec2(0.0001));
 
-  // Etched radial bus traces
-  float spokes = abs(fract(ang / TAU * 18.0 + 0.5) - 0.5);
-  float traceMask = ss(0.055, 0.012, spokes) * ss(0.24, 0.34, r) * ss(1.75, 0.55, r);
-  float dash = ss(0.32, 0.58, noise(vec2(r * 10.0, floor(ang / TAU * 18.0) * 3.1)));
-  c = mix(c, vec3(0.07, 0.42, 0.54), traceMask * dash * 0.85);
-  if (traceMask * dash > 0.25) {
-    o.f = rad;
-    o.d = dep(10.5);
-    o.s = 0.32;
-    o.g = max(o.g, traceMask * dash * 0.25);
-  }
+    float sn = fbm(p * 2.8 + f * 0.35);
+    float band = 0.5 + 0.5 * sin(s * 38.0 + sn * 4.5);
+    float streak = noise(vec2(s * 24.0, dot(p, f) * 1.8));
+    float t = clamp((p.y - hz) / 1.10, 0.0, 1.0);
 
-  // Concentric silicon pulse rings
-  float ringBand = 0.5 + 0.5 * sin(r * 22.0 - n * 2.6);
-  float ringMask = ss(0.72, 0.96, ringBand) * ss(0.18, 0.28, r) * ss(1.55, 0.45, r);
-  vec3 cyanCol = mix(vec3(0.04, 0.56, 0.72), vec3(0.18, 0.90, 0.98), fine);
-  // Subtle copper/amber micro-trace accents for painterly depth
-  float copperSel = step(0.82, noise(vec2(floor(r * 3.5) * 4.7, ang * 2.2)));
-  vec3 ringCol = mix(cyanCol, vec3(0.92, 0.58, 0.20), copperSel * 0.75);
-  c = mix(c, ringCol, ringMask * 0.92);
-  if (ringMask > 0.22) {
-    o.f = tang;
-    o.d = dep(mix(9.0, 5.2, ss(0.2, 1.3, r)));
-    o.s = mix(0.26, 0.48, n);
-    o.g = max(o.g, ringMask * 0.55);
-  }
+    vec3 c = mix(vec3(0.035, 0.24, 0.36), vec3(0.022, 0.062, 0.165), ss(0.0, 0.82, t + (n - 0.5) * 0.25));
+    c = mix(c, mix(vec3(0.07, 0.44, 0.58), accent, 0.54), band * ss(0.05, 0.95, 1.0 - t * 0.35) * 0.74);
+    c = mix(c, cyanIce, ss(0.72, 0.96, streak) * 0.58 * ss(0.0, 0.38, band));
+    c = mix(c, violet * 0.75, ss(0.58, 0.92, m) * ss(0.28, 0.88, t) * 0.32);
 
-  // Inner processor die halo
-  float coreGlow = exp(-r * r * 14.0);
-  c = mix(c, vec3(0.16, 0.86, 0.96), coreGlow * 0.78);
-  c = mix(c, vec3(0.95, 0.98, 1.0), exp(-r * r * 55.0) * 0.9);
-  if (r < 0.28) {
-    o.f = normalize(tang + rad * 0.35);
-    o.d = dep(mix(5.2, 7.6, r / 0.28));
-    o.s = 0.28;
-    o.g = max(o.g, coreGlow * 0.9);
-  }
+    // Luminous cyan-white mist blooming upward from the skyline base
+    float hzMist = exp(-((p.y - hz) * (p.y - hz)) * 20.0);
+    c = mix(c, mix(accent * 0.92, cyanIce, 0.38), hzMist * 0.58);
 
-  // Pulsing outer edge nodes
-  for (int i = 0; i < 8; i++) {
-    float fi = float(i);
-    float a = hash11(fi * 17.3 + 1.0) * TAU;
-    float nr = 0.42 + hash11(fi * 9.7 + 4.0) * 0.72;
-    vec2 np = ctr + vec2(cos(a) * 1.15, sin(a) * 0.88) * nr;
-    float nd = length(p - np);
-    float halo = exp(-nd * nd * 68.0);
-    if (halo > 0.06) {
-      vec3 nodeCol = i == 2 || i == 6 ? vec3(0.98, 0.72, 0.28) : vec3(0.32, 0.96, 1.0);
-      c = mix(c, nodeCol, halo * 0.95);
-      o.g = max(o.g, halo * 0.85);
-      if (nd < 0.11) {
-        o.f = normalize(vec2(-(p.y - np.y), p.x - np.x) + vec2(0.001));
-        o.d = dep(4.4 + fi * 0.3);
-        o.s = 0.22;
+    // Radiant swirling celestial orb above the city (Kaigan focal point)
+    float od = length(p - orb);
+    float ring = 0.5 + 0.5 * sin(od * 40.0);
+    float orbGlow = exp(-od * od * 9.5);
+    c = mix(c, mix(accent, cyanIce, ring), ss(0.48, 0.08, od) * mix(0.45, 0.95, ring));
+    o.g = max(o.g, orbGlow * 0.62);
+    if (od < 0.118) {
+      c = mix(vec3(0.72, 0.98, 1.0), vec3(1.0, 0.96, 0.82), ss(0.118, 0.025, od) * 0.55);
+      o.g = 0.98;
+      f = normalize(vec2(-(p.y - orb.y), p.x - orb.x) + vec2(0.0001));
+    }
+
+    // Floating warm sky sparks / stars following the swirl
+    float star = step(0.955, hash12(floor(p * 26.0))) * ss(hz + 0.18, 0.68, p.y) * step(0.18, od);
+    c = mix(c, amber, star * 0.85);
+    o.g = max(o.g, star * 0.72);
+
+    o.c = c;
+    o.f = f;
+    o.d = dep(19.0 + 2.5 * sn);
+    o.s = od < 0.13 ? 0.36 : 0.78;
+
+    // 2. Far misty city layer — soft atmospheric ridges & spires
+    float farIdx = floor((p.x + 2.4) * 4.2);
+    float farH = hz + 0.09 + 0.24 * hash12(vec2(farIdx, 3.7)) + 0.10 * step(0.72, hash12(vec2(farIdx, 8.1)));
+    if (p.y < farH) {
+      float ft = ss(hz, farH, p.y);
+      vec3 farCol = mix(vec3(0.055, 0.23, 0.34), vec3(0.08, 0.34, 0.46), ft * 0.7 + m * 0.3);
+      o.c = farCol;
+      o.f = vec2(0.06, 1.0);
+      o.d = dep(16.2);
+      o.s = 0.42;
+      o.g = 0.0;
+    }
+
+    // 3. Bold foreground city skyline (13 crisp towers + heroic central spire)
+    for (int i = 0; i < 13; i++) {
+      float fi = float(i);
+      float a = hash12(vec2(fi, 11.4));
+      float b = hash12(vec2(fi, 23.9));
+      float tx = -1.32 + fi * 0.22 + (a - 0.5) * 0.07;
+      float tw = 0.055 + 0.048 * b;
+      float th = 0.13 + 0.25 * a;
+
+      bool isSpire = (i == 5);
+      if (isSpire) {
+        tx = -0.14;
+        tw = 0.062;
+        th = 0.54;
+      }
+
+      float dx = p.x - tx;
+      float ty = p.y - hz;
+      float roof = isSpire ? (th - abs(dx) * 4.2) : th;
+      if (isSpire && abs(dx) < 0.011 && ty < th + 0.18 && ty > 0.0) {
+        o.c = accent * 0.95;
+        o.g = 0.84;
+        o.d = dep(11.4);
+        o.s = 0.14;
+        o.f = vec2(0.0, 1.0);
+      } else if (abs(dx) < tw && ty > 0.0 && ty < roof) {
+        float sideShade = ss(-tw, tw, dx);
+        vec3 bCol = mix(vec3(0.018, 0.052, 0.105), vec3(0.055, 0.185, 0.275), sideShade * 0.85);
+        float faceSign = orb.x > tx ? 1.0 : -1.0;
+        float rim = ss(tw - 0.018, tw, dx * faceSign);
+        bCol = mix(bCol, accent * 1.15, rim * 0.72);
+        bCol = mix(bCol, mix(vec3(0.08, 0.34, 0.44), accent * 0.65, 0.3), ss(0.09, 0.0, ty) * 0.52);
+
+        o.c = bCol;
+        o.f = vec2(0.04, 1.0);
+        o.d = dep(isSpire ? 11.2 : mix(13.8, 11.6, b));
+        o.s = 0.24;
+        o.g = rim * 0.38;
+
+        // Bold, painterly lit window dabs
+        vec2 wc = vec2(dx * 36.0, ty * 26.0);
+        vec2 wi = floor(wc);
+        vec2 wf = fract(wc);
+        float wSeed = hash12(wi + fi * 7.3);
+        if (wSeed > 0.74 && ty > 0.04 && ty < th - 0.045 && abs(dx) < tw - 0.010 && wf.x > 0.22 && wf.x < 0.78 && wf.y > 0.28 && wf.y < 0.72) {
+          bool isWarm = wSeed > 0.89;
+          o.c = isWarm ? amber : cyanIce;
+          o.g = isWarm ? 0.92 : 0.78;
+          o.s = 0.15;
+        }
       }
     }
+  } else {
+    // 4. Shimmering perspective water reflecting the swirling sky orb & city lights
+    float dd = 1.25 / (hz - p.y + 0.05);
+    float d = clamp(dd, 2.8, 24.0);
+    float lg = log(dd) * 12.5;
+    float w = noise(vec2(p.x * dd * 0.72, lg));
+    float w2 = noise(vec2(p.x * dd * 1.65 + 3.7, lg * 2.0));
+
+    vec3 c = mix(vec3(0.018, 0.062, 0.135), vec3(0.065, 0.255, 0.365), w);
+    c = mix(c, accent * 0.78, ss(0.54, 0.88, w2) * 0.68);
+    c = mix(c, violet * 0.48, ss(0.62, 0.92, noise(vec2(p.x * dd * 0.52, lg * 0.65) + 7.1)) * 0.45);
+    c = mix(c, mix(vec3(0.16, 0.58, 0.68), cyanIce, 0.35), ss(-0.34, hz, p.y) * 0.52);
+
+    float gVal = 0.0;
+    float strokeS = mix(0.88, 0.28, ss(5.0, 18.0, d));
+
+    float pathOff = (p.x - orb.x + (w2 - 0.5) * 0.11) / (0.06 + 0.18 * (hz - p.y));
+    float orbPath = exp(-(pathOff * pathOff));
+    if (orbPath * ss(0.36, 0.74, w2 * 0.72 + w * 0.38) > 0.32) {
+      c = mix(accent, cyanIce, w2);
+      gVal = 0.76;
+      strokeS = mix(0.68, 0.28, ss(5.0, 18.0, d));
+    }
+
+    float cityCol = hash12(vec2(floor((p.x + 1.5) * 5.2), 19.3));
+    float reflMask = ss(0.58, 0.84, w2) * ss(0.55, 0.0, hz - p.y);
+    if (cityCol > 0.68 && reflMask > 0.35) {
+      vec3 rc = cityCol > 0.84 ? amber : accent * 1.1;
+      c = mix(c, rc, reflMask * 0.78);
+      gVal = max(gVal, reflMask * 0.62);
+    }
+
+    o.c = c;
+    o.f = normalize(vec2(1.0, (w - 0.5) * 0.26));
+    o.d = dep(d);
+    o.s = strokeS;
+    o.g = gVal;
   }
 
-  o.c = c;
   return o;
 }
 
@@ -268,6 +361,96 @@ PaintSample paintWebGL(vec2 p) {
     o.s = ss(0.12, 0.02, eFg) > 0.5 ? 0.30 : 0.58;
   }
 
+  // Hero computer in the middle framed by the curling amber wave
+  vec2 cc = p - vec2(0.0, 0.04);
+  // Warm amber backlight halo anchoring the monitor into the wave
+  float backHalo = exp(-dot(cc * vec2(0.95, 1.25), cc * vec2(0.95, 1.25)) * 4.6);
+  c += vec3(0.96, 0.62, 0.12) * backHalo * 0.28;
+
+  // Rounded monitor bezel SDF
+  vec2 mbD = abs(cc - vec2(0.0, 0.05)) - vec2(0.39, 0.26);
+  float bezel = length(max(mbD, 0.0)) + min(max(mbD.x, mbD.y), 0.0) - 0.042;
+  // Tapered stand neck & rounded base foot
+  vec2 stP = cc - vec2(0.0, -0.30);
+  float standNeck = max(abs(stP.x) - mix(0.052, 0.085, ss(0.06, -0.07, stP.y)), abs(stP.y) - 0.075);
+  vec2 footD = abs(cc - vec2(0.0, -0.375)) - vec2(0.18, 0.022);
+  float standFoot = length(max(footD, 0.0)) + min(max(footD.x, footD.y), 0.0) - 0.016;
+  // Angled glowing keyboard deck sitting below the monitor
+  float kbY = cc.y + 0.485;
+  float kbHalfW = mix(0.28, 0.40, ss(0.055, -0.055, kbY));
+  float kbMask = max(abs(cc.x) - kbHalfW, abs(kbY) - 0.055);
+
+  // Draw stand & keyboard base
+  if (standNeck < 0.0 || standFoot < 0.0) {
+    float edge = ss(-0.02, 0.0, min(standNeck, standFoot));
+    c = mix(vec3(0.05, 0.065, 0.15), vec3(0.98, 0.72, 0.24), edge * 0.75);
+    o.f = standFoot < standNeck ? vec2(1.0, 0.0) : vec2(0.04, 1.0);
+    o.d = dep(3.95);
+    o.s = 0.22;
+    o.g = max(o.g, edge * 0.35);
+  }
+  if (kbMask < 0.0) {
+    vec3 kbCol = mix(vec3(0.032, 0.045, 0.115), vec3(0.10, 0.12, 0.24), ss(-0.055, 0.055, kbY));
+    float keyGrid = step(0.26, fract(cc.x * 16.0)) * step(0.34, fract(kbY * 28.0));
+    float rimKb = ss(0.018, 0.0, -kbMask);
+    kbCol = mix(kbCol, vec3(0.98, 0.68, 0.18), keyGrid * 0.48 * ss(0.38, 0.05, abs(cc.x)));
+    kbCol = mix(kbCol, vec3(1.0, 0.80, 0.32), rimKb * 0.72);
+    c = kbCol;
+    o.f = vec2(1.0, 0.0);
+    o.d = dep(3.65);
+    o.s = 0.20;
+    o.g = max(o.g, keyGrid * 0.32 + rimKb * 0.45);
+  }
+
+  // Draw monitor housing & glowing WebGL canvas screen
+  if (bezel < 0.0) {
+    vec2 scP = cc - vec2(0.0, 0.05);
+    vec2 scD = abs(scP) - vec2(0.335, 0.208);
+    float screen = length(max(scD, 0.0)) + min(max(scD.x, scD.y), 0.0) - 0.022;
+    if (screen < 0.0) {
+      // Luminous deep-indigo to warm-amber screen backdrop
+      float sn = fbm(scP * 4.5 + 1.1);
+      vec3 scr = mix(vec3(0.035, 0.055, 0.175), vec3(0.14, 0.12, 0.30), ss(-0.22, 0.22, scP.y));
+      float scrGlow = exp(-dot(scP, scP) * 14.0);
+      scr = mix(scr, vec3(0.96, 0.56, 0.12), scrGlow * 0.82);
+
+      // Bold painterly glowing WebGL ring/sphere vortex inside the screen
+      float sr = length(scP);
+      float sRing = exp(-((sr - 0.115) * (sr - 0.115)) * 1200.0);
+      float sRing2 = exp(-((sr - 0.072) * (sr - 0.072)) * 1900.0);
+      float core = exp(-sr * sr * 95.0);
+      scr = mix(scr, vec3(1.0, 0.86, 0.44), clamp(sRing + sRing2 * 0.75, 0.0, 1.0) * 0.95);
+      scr = mix(scr, vec3(1.0, 0.98, 0.86), core * 0.92);
+
+      // Bold abstract UI/code dabs framing the left edge of the screen
+      float row = floor((scP.y + 0.18) * 18.0);
+      float rowOn = step(0.45, fract((scP.y + 0.18) * 18.0));
+      float barW = 0.045 + 0.075 * hash12(vec2(row, 6.4));
+      if (scP.x > -0.295 && scP.x < -0.295 + barW && abs(scP.y) < 0.145) {
+        scr = mix(scr, vec3(1.0, 0.78, 0.34), rowOn * 0.85);
+      }
+
+      // Soft diagonal glass sheen across screen
+      scr += vec3(1.0, 0.92, 0.74) * ss(0.18, 0.0, abs(scP.x * 0.7 + scP.y - 0.09)) * 0.10 * sn;
+
+      c = scr;
+      o.f = sr < 0.16 ? normalize(vec2(-scP.y, scP.x) + vec2(0.001)) : vec2(1.0, 0.0);
+      o.d = dep(3.82);
+      o.s = sr < 0.15 ? 0.18 : 0.28;
+      o.g = max(o.g, clamp(scrGlow * 0.55 + sRing * 0.95 + core * 0.92, 0.0, 1.0));
+    } else {
+      // Dark metallic bezel catching bold amber-gold rim light
+      float rim = ss(-0.032, 0.0, bezel);
+      float topSheen = ss(-0.1, 0.3, scP.y);
+      c = mix(vec3(0.032, 0.042, 0.115), vec3(0.11, 0.12, 0.22), topSheen * 0.7);
+      c = mix(c, vec3(1.0, 0.72, 0.22), rim * 0.85);
+      o.f = abs(scP.x) / 0.39 > abs(scP.y) / 0.26 ? vec2(0.04, 1.0) : vec2(1.0, 0.04);
+      o.d = dep(3.75);
+      o.s = 0.22;
+      o.g = max(o.g, rim * 0.52);
+    }
+  }
+
   o.c = c;
   return o;
 }
@@ -352,6 +535,95 @@ PaintSample paintAIML(vec2 p) {
       o.s = 0.54;
       o.g = 0.0;
     }
+  }
+
+  // Hero painterly robot rising in front of the violet neural vortex
+  vec2 rc = p - vec2(0.0, -0.08);
+  vec3 violetAcc = vec3(0.66, 0.33, 0.97); // #a855f7
+  vec3 goldHi = vec3(1.0, 0.88, 0.52);
+
+  // Soft violet aura behind robot head/core
+  float rHalo = exp(-dot(rc - vec2(0.0, 0.14), rc - vec2(0.0, 0.14)) * 5.2);
+  c += violetAcc * rHalo * 0.28;
+
+  // Rounded helmet, visor ears, antenna, neck, shoulders & torso SDF
+  vec2 hdD = abs(rc - vec2(0.0, 0.22)) - vec2(0.18, 0.125);
+  float rHead = length(max(hdD, 0.0)) + min(max(hdD.x, hdD.y), 0.0) - 0.085;
+  float rEarL = length((rc - vec2(-0.275, 0.22)) * vec2(1.4, 0.9)) - 0.068;
+  float rEarR = length((rc - vec2(0.275, 0.22)) * vec2(1.4, 0.9)) - 0.068;
+  vec2 antD = abs(rc - vec2(0.0, 0.48)) - vec2(0.014, 0.065);
+  float rAnt = length(max(antD, 0.0)) + min(max(antD.x, antD.y), 0.0);
+  float rAntTip = length(rc - vec2(0.0, 0.575)) - 0.042;
+  vec2 nkD = abs(rc - vec2(0.0, -0.015)) - vec2(0.065, 0.06);
+  float rNeck = length(max(nkD, 0.0)) + min(max(nkD.x, nkD.y), 0.0);
+  vec2 trD = abs(rc - vec2(0.0, -0.26)) - vec2(0.24, 0.18);
+  float rTorso = length(max(trD, 0.0)) + min(max(trD.x, trD.y), 0.0) - 0.068;
+  float rShL = length(rc - vec2(-0.295, -0.145)) - 0.105;
+  float rShR = length(rc - vec2(0.295, -0.145)) - 0.105;
+
+  float rBody = min(min(min(rHead, rNeck), rTorso), min(min(rEarL, rEarR), min(rShL, rShR)));
+
+  if (rAnt < 0.0) {
+    c = mix(vec3(0.09, 0.06, 0.22), violetAcc * 1.1, ss(-0.014, 0.0, rAnt));
+    f = vec2(0.0, 1.0);
+    o.d = dep(3.95);
+    o.s = 0.18;
+  }
+  if (rAntTip < 0.0) {
+    c = mix(violetAcc * 1.1, goldHi, ss(0.042, 0.010, rAntTip));
+    f = normalize(vec2(-rc.y + 0.575, rc.x) + vec2(0.001));
+    o.d = dep(3.75);
+    o.s = 0.20;
+    o.g = 0.96;
+  }
+
+  if (rBody < 0.0) {
+    float rim = ss(-0.042, 0.0, rBody);
+    float topLit = ss(-0.36, 0.42, rc.y);
+    float sideLit = ss(-0.34, 0.34, rc.x);
+    vec3 rCol = mix(vec3(0.048, 0.036, 0.135), vec3(0.20, 0.12, 0.42), topLit * 0.62 + sideLit * 0.25);
+    // Crisp violet-lavender outer rim glow catching the vortex
+    rCol = mix(rCol, mix(violetAcc * 1.15, vec3(0.88, 0.72, 1.0), 0.35), rim * 0.85);
+    // Subtle cyan sky reflection on the right cheek/shoulder
+    rCol += vec3(0.24, 0.64, 0.96) * ss(0.05, 0.36, rc.x) * rim * 0.38;
+
+    float gOut = rim * 0.48;
+    float sOut = 0.26;
+    vec2 fOut = normalize(vec2(rc.y - 0.10, -rc.x) + vec2(0.001));
+
+    // Visor glass & twin glowing eyes on the head
+    vec2 vsD = abs(rc - vec2(0.0, 0.215)) - vec2(0.148, 0.056);
+    float visor = length(max(vsD, 0.0)) + min(max(vsD.x, vsD.y), 0.0) - 0.038;
+    if (visor < 0.0) {
+      rCol = mix(vec3(0.018, 0.014, 0.055), vec3(0.08, 0.04, 0.18), ss(-0.06, 0.06, rc.y - 0.215));
+      float eL = length(rc - vec2(-0.082, 0.22));
+      float eR = length(rc - vec2(0.082, 0.22));
+      float eyes = exp(-eL * eL * 820.0) + exp(-eR * eR * 820.0);
+      vec3 eyeCol = mix(vec3(0.76, 0.46, 1.0), goldHi, clamp(eyes * 0.78, 0.0, 1.0));
+      rCol = mix(rCol, eyeCol, clamp(eyes, 0.0, 1.0));
+      rCol = mix(rCol, vec3(1.0, 0.98, 0.90), exp(-eL * eL * 2400.0) + exp(-eR * eR * 2400.0));
+      gOut = max(gOut, clamp(eyes, 0.0, 1.0));
+      sOut = 0.18;
+      fOut = vec2(1.0, 0.0);
+    }
+
+    // Glowing AI core ring & center spark on the chest
+    float coreR = length(rc - vec2(0.0, -0.21));
+    float cRing = exp(-((coreR - 0.072) * (coreR - 0.072)) * 1600.0);
+    float cDot = exp(-coreR * coreR * 650.0);
+    if (coreR < 0.13) {
+      rCol = mix(rCol, violetAcc * 1.15, clamp(cRing, 0.0, 1.0) * 0.95);
+      rCol = mix(rCol, goldHi, clamp(cDot, 0.0, 1.0) * 0.95);
+      gOut = max(gOut, clamp(cRing * 0.92 + cDot * 0.95, 0.0, 1.0));
+      sOut = 0.20;
+      fOut = normalize(vec2(-(rc.y + 0.21), rc.x) + vec2(0.001));
+    }
+
+    c = rCol;
+    f = fOut;
+    o.d = dep(3.75);
+    o.s = sOut;
+    o.g = max(o.g, gOut);
   }
 
   o.c = c;
@@ -497,6 +769,83 @@ PaintSample paintWeb(vec2 p) {
     o.s = mix(0.84, 0.28, ss(5.0, 18.0, d));
   }
 
+  // Hero floating folder in the middle over the horizon & water
+  vec2 fc = p - vec2(0.0, -0.02);
+  vec3 skyAcc = vec3(0.22, 0.74, 0.97); // #38bdf8
+  // Soft atmospheric glow anchoring the folder into the horizon
+  float fHalo = exp(-dot(fc * vec2(0.95, 1.25), fc * vec2(0.95, 1.25)) * 4.8);
+  o.c += skyAcc * fHalo * 0.24;
+
+  // Backplate + top-left rounded tab
+  vec2 bkD = abs(fc - vec2(0.0, 0.02)) - vec2(0.35, 0.225);
+  float backBody = length(max(bkD, 0.0)) + min(max(bkD.x, bkD.y), 0.0) - 0.04;
+  vec2 tbD = abs(fc - vec2(-0.18, 0.265)) - vec2(0.145, 0.055);
+  float backTab = length(max(tbD, 0.0)) + min(max(tbD.x, tbD.y), 0.0) - 0.032;
+  float folderBack = min(backBody, backTab);
+
+  // Two peeking document sheets nestled inside the folder
+  vec2 sh1D = abs(fc - vec2(0.02, 0.14)) - vec2(0.275, 0.155);
+  float sheet1 = length(max(sh1D, 0.0)) + min(max(sh1D.x, sh1D.y), 0.0) - 0.018;
+  vec2 sh2q = fc - vec2(-0.03, 0.17);
+  vec2 sh2r = vec2(sh2q.x * 0.985 + sh2q.y * 0.17, -sh2q.x * 0.17 + sh2q.y * 0.985);
+  vec2 sh2D = abs(sh2r) - vec2(0.255, 0.14);
+  float sheet2 = length(max(sh2D, 0.0)) + min(max(sh2D.x, sh2D.y), 0.0) - 0.018;
+
+  // Slightly wider front flap shifted slightly down so sheets & tab peek out
+  vec2 flP = fc - vec2(0.0, -0.04);
+  vec2 flD = abs(flP) - vec2(0.365, 0.195);
+  float frontFlap = length(max(flD, 0.0)) + min(max(flD.x, flD.y), 0.0) - 0.042;
+
+  if (folderBack < 0.0) {
+    vec3 bc = mix(vec3(0.045, 0.18, 0.36), vec3(0.14, 0.48, 0.78), ss(-0.22, 0.30, fc.y));
+    float bRim = ss(-0.024, 0.0, folderBack);
+    bc = mix(bc, skyAcc * 1.12, bRim * 0.65);
+    o.c = bc;
+    o.f = vec2(1.0, 0.03);
+    o.d = dep(4.05);
+    o.s = 0.24;
+    o.g = max(o.g, bRim * 0.35);
+  }
+
+  if (sheet2 < 0.0) {
+    o.c = mix(vec3(0.68, 0.86, 0.96), vec3(0.92, 0.97, 1.0), ss(-0.10, 0.25, sh2r.y));
+    o.f = normalize(vec2(0.985, -0.17));
+    o.d = dep(3.96);
+    o.s = 0.22;
+    o.g = max(o.g, 0.22);
+  }
+
+  if (sheet1 < 0.0) {
+    vec3 sc = mix(vec3(0.84, 0.91, 0.96), vec3(1.0, 0.98, 0.92), ss(-0.08, 0.28, fc.y));
+    float lineMark = step(0.45, fract(fc.y * 28.0)) * step(abs(fc.x), 0.19) * step(0.15, fc.y);
+    sc = mix(sc, vec3(0.32, 0.66, 0.88), lineMark * 0.35);
+    o.c = sc;
+    o.f = vec2(1.0, 0.0);
+    o.d = dep(3.90);
+    o.s = 0.20;
+    o.g = max(o.g, 0.32);
+  }
+
+  if (frontFlap < 0.0) {
+    float shade = ss(-0.23, 0.20, flP.y);
+    vec3 fcCol = mix(vec3(0.055, 0.24, 0.46), mix(vec3(0.18, 0.62, 0.90), skyAcc * 1.05, 0.45), shade);
+    // Top-lip highlight & subtle sun-facing warm golden edge catchlight
+    float topLip = ss(0.045, 0.0, abs(flP.y - 0.195));
+    float fRim = ss(-0.028, 0.0, frontFlap);
+    float sunEdge = ss(0.10, 0.38, flP.x) * fRim;
+    fcCol = mix(fcCol, vec3(0.76, 0.95, 1.0), topLip * 0.72);
+    fcCol = mix(fcCol, skyAcc * 1.15, fRim * 0.65);
+    fcCol = mix(fcCol, vec3(1.0, 0.86, 0.56), sunEdge * 0.68);
+    // Subtle diagonal glass/paper sheen across flap
+    fcCol += vec3(0.72, 0.94, 1.0) * ss(0.14, 0.0, abs(flP.x * 0.65 + flP.y - 0.04)) * 0.14;
+
+    o.c = fcCol;
+    o.f = vec2(1.0, 0.04);
+    o.d = dep(3.75);
+    o.s = 0.24;
+    o.g = max(o.g, clamp(topLip * 0.65 + fRim * 0.45 + sunEdge * 0.45, 0.0, 1.0));
+  }
+
   return o;
 }
 
@@ -531,10 +880,10 @@ PaintSample paintNewYear(vec2 p) {
     o.s = 0.18;
   }
 
-  // Three blooming firework bursts with outward radial flow tangents
+  // Three soft ambient firework halos aligned above & beside the centered New Year 2027 card
   for (int i = 0; i < 3; i++) {
-    vec2 ctr = i == 0 ? vec2(0.02, 0.28) : (i == 1 ? vec2(-0.88, 0.16) : vec2(0.86, 0.22));
-    float maxR = i == 0 ? 0.78 : (i == 1 ? 0.56 : 0.60);
+    vec2 ctr = i == 0 ? vec2(0.0, 0.56) : (i == 1 ? vec2(-1.02, 0.28) : vec2(1.00, 0.34));
+    float maxR = i == 0 ? 0.78 : (i == 1 ? 0.64 : 0.66);
     vec3 burstCol = i == 0
       ? vec3(1.0, 0.78, 0.26)  // champagne gold
       : (i == 1 ? vec3(0.98, 0.48, 0.54) : vec3(0.42, 0.82, 1.0)); // rose gold / ice sky
@@ -551,28 +900,26 @@ PaintSample paintNewYear(vec2 p) {
       float streak = ss(0.52, 0.96, rayWave) * ss(0.04, 0.18, rn) * ss(1.12, 0.25, rn);
       float dash = ss(0.28, 0.72, noise(vec2(rn * 9.0, floor(ang / TAU * rayCount + 0.5) * 2.3)));
 
-      // Soft golden halo bloom around burst core
+      // Soft golden halo bloom around burst core (live animated sparks burst in strokeShaders)
       float bloom = exp(-rn * rn * 3.8);
-      c += burstCol * bloom * (i == 0 ? 0.55 : 0.38);
+      c += burstCol * bloom * (i == 0 ? 0.42 : 0.28);
 
-      // Painted spark trails radiating outward
-      float spark = streak * (0.45 + 0.55 * dash);
-      if (spark > 0.14) {
-        vec3 tipCol = mix(burstCol, vec3(1.0, 0.96, 0.84), ss(0.0, 0.45, 1.0 - rn) * 0.7 + fine * 0.25);
-        c = mix(c, tipCol, clamp(spark * 1.25, 0.0, 1.0));
-        o.f = normalize(rad + vec2(0.0, -0.18 * rn)); // gentle gravity droop on spark tips
-        o.d = dep(mix(6.8, 4.2, rn) + float(i) * 0.6);
-        o.s = mix(0.22, 0.42, 1.0 - rn);
-        o.g = max(o.g, spark * 0.95);
+      // Subtle trailing ember rays so the sky stays atmospheric between live bursts
+      float spark = streak * (0.35 + 0.65 * dash);
+      if (spark > 0.18) {
+        vec3 tipCol = mix(burstCol, vec3(1.0, 0.94, 0.80), ss(0.0, 0.45, 1.0 - rn) * 0.55 + fine * 0.2);
+        c = mix(c, tipCol, clamp(spark * 0.42, 0.0, 1.0));
+        o.f = normalize(rad + vec2(0.0, -0.18 * rn));
+        o.d = dep(mix(9.5, 6.2, rn) + float(i) * 0.6);
+        o.s = mix(0.24, 0.44, 1.0 - rn);
+        o.g = max(o.g, spark * 0.45);
       }
 
-      // Bright white-gold core
-      float core = exp(-rn * rn * 38.0);
-      if (core > 0.1) {
-        c = mix(c, vec3(1.0, 0.97, 0.88), core);
-        o.g = max(o.g, core);
-        o.d = dep(5.0 + float(i) * 0.5);
-        o.s = 0.20;
+      // Soft warm core ember
+      float core = exp(-rn * rn * 28.0);
+      if (core > 0.12) {
+        c = mix(c, burstCol * 1.1, core * 0.55);
+        o.g = max(o.g, core * 0.48);
       }
     }
   }

@@ -50,15 +50,15 @@ const SCENE_CONFIG: {
   spin: number;
   turb: number;
 }[] = [
-  // 0: Edge AI — Microcontroller Core
-  { bg: [0.014, 0.028, 0.048], P: [0.025, 1.05, 0.16, 0.95], spin: -0.9, turb: 1.2 },
-  // 1: WebGL — Sculpted Energy Wave
+  // 0: Edge AI — Luminous City & Swirling Sky (Kaigan swirl × light)
+  { bg: [0.014, 0.030, 0.056], P: [0.065, 1.12, 0.20, 0.96], spin: -1.1, turb: 1.1 },
+  // 1: WebGL — Energy Wave & Center Computer
   { bg: [0.024, 0.032, 0.080], P: [0.055, 1.08, 0.14, 1.0], spin: 2.1, turb: 0.95 },
-  // 2: AI/ML — Neural Vortex
+  // 2: AI/ML — Neural Vortex & Center Robot
   { bg: [0.028, 0.020, 0.090], P: [0.11, 1.12, 0.20, 1.0], spin: -1.6, turb: 1.25 },
   // 3: Systems — Monolith Mist
   { bg: [0.018, 0.044, 0.046], P: [0.018, 1.15, 0.08, 0.82], spin: 1.1, turb: 1.05 },
-  // 4: Web — Horizon Currents
+  // 4: Web — Horizon Currents & Center Folder
   { bg: [0.022, 0.052, 0.110], P: [0.04, 1.10, 0.22, 1.0], spin: 1.9, turb: 0.85 },
   // 5: New Year 2027 Finale — Golden Starbursts & Reflections
   { bg: [0.022, 0.020, 0.048], P: [0.14, 1.18, 0.24, 0.96], spin: 2.3, turb: 1.15 },
@@ -91,6 +91,7 @@ uniform vec3 uAccent;
 uniform float uScroll;
 uniform float uVelocity;
 uniform float uFocusY;
+uniform float uFinale;
 
 varying vec2 vUv;
 
@@ -113,9 +114,32 @@ void main() {
 
   float pool1 = exp(-d1 * d1 * 3.2) * 0.22;
   float pool2 = exp(-d2 * d2 * 4.5) * 0.12;
+  // Subtle slow wavy sheen band drifting softly behind all scenes
+  float sheenPhase = uv.x * 1.4 + uv.y * 0.8 - uTime * 0.10 + 0.12 * sin(uv.y * 4.2 + uTime * 0.28);
+  float sheen = 0.5 + 0.5 * sin(sheenPhase * 6.2831853);
+  float sheenGlow = sheen * sheen * sheen * 0.05;
 
   vec3 base = vec3(0.0235, 0.0314, 0.0549); // #06080e
-  vec3 color = base + uAccent * (pool1 + pool2);
+  vec3 color = base + uAccent * (pool1 + pool2 + sheenGlow);
+
+  // Synced radial flash bloom behind the animated New Year 2027 firework bursts
+  if (uFinale > 0.005) {
+    float fit = max(1.0, 0.92 / max(aspect, 0.25));
+    vec2 pScene = (uv * 2.0 - 1.0) * vec2(aspect, 1.0) * 1.22 * fit;
+    for (int i = 0; i < 4; i++) {
+      vec2 ctr = i == 0 ? vec2(0.0, 0.56) : (i == 1 ? vec2(-1.02, 0.28) : (i == 2 ? vec2(1.00, 0.34) : vec2(-0.50, 0.64)));
+      float cyc = i == 0 ? 3.2 : (i == 1 ? 3.7 : (i == 2 ? 4.1 : 3.5));
+      float ph = i == 0 ? 0.0 : (i == 1 ? 0.34 : (i == 2 ? 0.66 : 0.18));
+      vec3 bc = i == 0
+        ? vec3(1.0, 0.80, 0.28)
+        : (i == 1 ? vec3(1.0, 0.48, 0.56) : (i == 2 ? vec3(0.42, 0.84, 1.0) : vec3(1.0, 0.90, 0.58)));
+      float bt = fract(uTime / cyc + ph);
+      float ep = max(0.0, (bt - 0.14) / 0.86);
+      float flash = smoothstep(0.13, 0.155, bt) * exp(-ep * 4.8);
+      float dB = length(pScene - ctr);
+      color += bc * exp(-dB * dB * 3.0) * flash * 0.48 * uFinale;
+    }
+  }
 
   float grain = (hash21(gl_FragCoord.xy + fract(uTime) * 19.0) - 0.5) * 0.018;
   color = max(color + grain, vec3(0.0));
@@ -124,7 +148,7 @@ void main() {
 }
 `;
 
-function createStrokeGeometry(gl: OGLRenderingContext, count: number, segs: number) {
+function createStrokeGeometry(gl: OGLRenderingContext, count: number, fwCount: number, segs: number) {
   // Multi-segment ribbon quad along X (0..1 length) and Y (-0.5..0.5 width) so strokes flex smoothly
   const vertCount = (segs + 1) * 2;
   const positions = new Float32Array(vertCount * 2);
@@ -156,9 +180,10 @@ function createStrokeGeometry(gl: OGLRenderingContext, count: number, segs: numb
     }
   }
 
-  const seeds = new Float32Array(count * 4);
-  const samples = new Float32Array(count * 2);
-  const layers = new Float32Array(count);
+  const totalCount = count + fwCount;
+  const seeds = new Float32Array(totalCount * 4);
+  const samples = new Float32Array(totalCount * 2);
+  const layers = new Float32Array(totalCount);
 
   const l0End = Math.floor(count * 0.14);
   const l1End = Math.floor(count * 0.46);
@@ -186,6 +211,25 @@ function createStrokeGeometry(gl: OGLRenderingContext, count: number, segs: numb
     samples[i * 2 + 0] = u;
     samples[i * 2 + 1] = v;
     layers[i] = layer;
+  }
+
+  // Dedicated trailing firework spark band (aLayer = 3), drawn LAST like Kaigan's dragon (id >= uCloud)
+  // so every animated burst renders guaranteed ON TOP of all sky and water brushstrokes.
+  for (let j = 0; j < fwCount; j++) {
+    const i = count + j;
+    const n = j + 1;
+    const s1 = Math.sin(n * 41.317) * 28471.9123;
+    const s2 = Math.sin(n * 19.731) * 53917.2137;
+    const s3 = Math.sin(n * 63.119) * 17329.6419;
+    const s4 = Math.sin(n * 87.523) * 41893.3571;
+
+    seeds[i * 4 + 0] = j / fwCount; // evenly distributed ray angles
+    seeds[i * 4 + 1] = s2 - Math.floor(s2); // burst selector (0..3)
+    seeds[i * 4 + 2] = s3 - Math.floor(s3); // jitter / length scale
+    seeds[i * 4 + 3] = s4 - Math.floor(s4); // ring selector / atlas row
+    samples[i * 2 + 0] = s1 - Math.floor(s1);
+    samples[i * 2 + 1] = 0.5;
+    layers[i] = 3;
   }
 
   return new Geometry(gl, {
@@ -399,6 +443,7 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     uScroll: { value: 0 },
     uVelocity: { value: 0 },
     uFocusY: { value: 0.4 },
+    uFinale: { value: 0 },
   };
 
   const backdropMesh = new Mesh(gl, {
@@ -417,9 +462,10 @@ export function mountWallStage(container: HTMLElement): StageHandle {
 
   // Scale stroke density down on small/touch screens with slight size boost so visual fullness matches
   const strokeCount = isSmallScreen ? 8000 : 20000;
+  const fireworkCount = isSmallScreen ? 900 : 1800;
   const strokeSegs = isSmallScreen ? 2 : 3;
   const mobileSizeBoost = isSmallScreen ? 1.26 : 1.0;
-  const strokeGeometry = createStrokeGeometry(gl, strokeCount, strokeSegs);
+  const strokeGeometry = createStrokeGeometry(gl, strokeCount, fireworkCount, strokeSegs);
 
   const strokeUniforms = {
     uBrush: { value: brushTarget.texture },
@@ -431,6 +477,8 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     uView: { value: viewMatrix },
     uProj: { value: projMatrix },
     uTime: { value: 0 },
+    uAmbientTime: { value: 0 },
+    uFinale: { value: 0 },
     uAsp: { value: 1 },
     uSize: { value: 1 },
     uTan: { value: TAN },
@@ -661,12 +709,14 @@ export function mountWallStage(container: HTMLElement): StageHandle {
   let rafId = 0;
   let lastTime = performance.now();
   let elapsed = 0;
+  let ambientTime = 0;
 
   const tick = (now: number) => {
     rafId = window.requestAnimationFrame(tick);
     const raw = (now - lastTime) / 1000;
     const dt = clamp(raw, 0.001, 0.05);
     lastTime = now;
+    ambientTime += dt;
     if (!reducedMotion) elapsed += dt;
 
     // Adaptive resolution scaler: react faster on small/mobile screens
@@ -684,8 +734,8 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     lenis?.raf(now);
     syncCallback?.();
 
-    const colorAlpha = reducedMotion ? 1 : 1 - Math.exp(-3.5 * dt);
-    const motionAlpha = reducedMotion ? 1 : 1 - Math.exp(-7.0 * dt);
+    const colorAlpha = 1 - Math.exp(-3.5 * dt);
+    const motionAlpha = 1 - Math.exp(-7.0 * dt);
 
     if (!reducedMotion && !pointerMoved) {
       pointerTargetX = Math.sin(elapsed * 0.5) * 0.35;
@@ -716,14 +766,10 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     let activeMix = 0;
 
     if (stops.length > 0) {
-      if (reducedMotion) {
-        currentIdx = targetIdx;
-      } else {
-        // Keep cards instant while the WebGL painting morphs smoothly (exact Kaigan 4.2 rate)
-        const diff = targetIdx - currentIdx;
-        currentIdx += diff * (1 - Math.exp(-dt * 4.2));
-        if (Math.abs(diff) < 0.0008) currentIdx = targetIdx;
-      }
+      // Always glide smoothly at Kaigan's exact 4.2 rate so transitions stay seamless
+      const diff = targetIdx - currentIdx;
+      currentIdx += diff * (1 - Math.exp(-dt * 4.2));
+      if (Math.abs(diff) < 0.0008) currentIdx = targetIdx;
 
       const i = Math.min(Math.floor(currentIdx), stops.length - 1);
       const j = Math.min(i + 1, stops.length - 1);
@@ -731,13 +777,12 @@ export function mountWallStage(container: HTMLElement): StageHandle {
       const stopB = stops[j];
       sA = stopA.scene;
       sB = stopB.scene;
-      const rawMix = i === j ? 0 : currentIdx - i;
-      activeMix = i === j ? 0 : ss(0.18, 0.88, rawMix);
+      activeMix = i === j ? 0 : currentIdx - i;
 
       lerpColor(targetAccent, stopA.color, stopB.color, ss(0.25, 0.8, activeMix));
     } else {
       if (discreteMorph < 1) {
-        discreteMorph = reducedMotion ? 1 : Math.min(1, discreteMorph + dt * 1.15);
+        discreteMorph = Math.min(1, discreteMorph + dt * 1.15);
       }
       sA = sceneFrom;
       sB = sceneTo;
@@ -767,10 +812,12 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     const ez = go - PIVOT + Math.cos(yaw) * Math.cos(pit) * camDist;
     writeLookAt(viewMatrix, ex, ey, ez, sx * 0.12, sy * 0.12, go - PIVOT);
 
-    backdropUniforms.uTime.value = elapsed;
+    backdropUniforms.uTime.value = ambientTime;
     backdropUniforms.uScroll.value = currentScroll;
     backdropUniforms.uVelocity.value = currentVelocity;
     backdropUniforms.uFocusY.value = currentFocusY;
+    const finaleW = mix(sA === 5 ? 1 : 0, sB === 5 ? 1 : 0, ss(0.15, 0.85, activeMix));
+    backdropUniforms.uFinale.value = finaleW;
 
     strokeUniforms.uColorA.value = pairA.color.texture;
     strokeUniforms.uFlowA.value = pairA.flow.texture;
@@ -779,6 +826,8 @@ export function mountWallStage(container: HTMLElement): StageHandle {
     strokeUniforms.uParamsA.value = cfgA.P;
     strokeUniforms.uParamsB.value = cfgB.P;
     strokeUniforms.uTime.value = elapsed;
+    strokeUniforms.uAmbientTime.value = ambientTime;
+    strokeUniforms.uFinale.value = finaleW;
     strokeUniforms.uMix.value = activeMix;
     strokeUniforms.uSpin.value = cfgA.spin;
     strokeUniforms.uTurb.value = cfgA.turb;
@@ -836,7 +885,6 @@ export function mountWallStage(container: HTMLElement): StageHandle {
       targetFocusY = clamp(focusY);
       if (stops.length > 0) {
         targetIdx = clamp(plateFloat, 0, stops.length - 1);
-        if (reducedMotion) currentIdx = targetIdx;
       }
       if (reducedMotion) {
         currentScroll = targetScroll;

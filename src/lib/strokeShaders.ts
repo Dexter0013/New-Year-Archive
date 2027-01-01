@@ -85,6 +85,8 @@ uniform sampler2D uStir;
 uniform mat4 uView;
 uniform mat4 uProj;
 uniform float uTime;
+uniform float uAmbientTime;
+uniform float uFinale;
 uniform float uAsp;
 uniform float uSize;
 uniform float uTan;
@@ -103,6 +105,7 @@ varying vec3 vCol;
 varying float vAlpha;
 varying float vGlow;
 varying float vSeed;
+varying float vShine;
 
 const float PI = 3.14159265359;
 
@@ -183,6 +186,114 @@ StrokeSample samplePainting(
 }
 
 void main() {
+  // Dedicated trailing firework spark layer (aLayer == 3), drawn LAST on top of everything
+  // just like Kaigan's hero dragon (id >= uCloud). Hidden cleanly when not on New Year 2027.
+  if (aLayer > 2.5) {
+    if (uFinale < 0.005) {
+      gl_Position = vec4(9.0, 9.0, 9.0, 1.0);
+      vAlpha = 0.0;
+      vCol = vec3(0.0);
+      vUv = uv;
+      vGlow = 0.0;
+      vSeed = aSeed.x;
+      vShine = 0.0;
+      return;
+    }
+
+    float bSel = aSeed.y;
+    vec2 fCtr;
+    float fMaxR;
+    float fCycle;
+    float fPhase;
+    vec3 fCol;
+    if (bSel < 0.34) {
+      fCtr = vec2(0.0, 0.56);
+      fMaxR = 0.78;
+      fCycle = 3.2;
+      fPhase = 0.0;
+      fCol = vec3(1.0, 0.80, 0.28); // champagne gold
+    } else if (bSel < 0.60) {
+      fCtr = vec2(-1.02, 0.28);
+      fMaxR = 0.64;
+      fCycle = 3.7;
+      fPhase = 0.34;
+      fCol = vec3(1.0, 0.48, 0.56); // rose gold
+    } else if (bSel < 0.84) {
+      fCtr = vec2(1.00, 0.34);
+      fMaxR = 0.66;
+      fCycle = 4.1;
+      fPhase = 0.66;
+      fCol = vec3(0.42, 0.86, 1.0); // ice sky
+    } else {
+      fCtr = vec2(-0.50, 0.64);
+      fMaxR = 0.48;
+      fCycle = 3.5;
+      fPhase = 0.18;
+      fCol = vec3(1.0, 0.90, 0.56); // warm starlight
+    }
+
+    float bt = fract(uAmbientTime / fCycle + fPhase);
+    float fFit = max(1.0, 0.92 / max(uAsp, 0.25));
+    float fd = 5.4;
+
+    // Even chrysanthemum rays (36 crisp spokes per burst) + inner/outer double ring
+    float rayIdx = floor(aSeed.x * 36.0);
+    float fAng = (rayIdx / 36.0 + (aSeed.z - 0.5) * 0.025) * 6.2831853;
+    vec2 fDir = vec2(cos(fAng), sin(fAng));
+    float ringScale = aSeed.w > 0.42 ? 1.0 : 0.60;
+    float shellR = ringScale * (0.82 + 0.32 * fract(aSeed.w * 17.3));
+
+    float x = position.x - 0.5;
+    float v = position.y * 2.0;
+
+    vec2 fPt;
+    vec2 fVel;
+    float fLen;
+    float fWid;
+    float fAlpha;
+    vec3 sparkCol;
+
+    if (bt < 0.14) {
+      // Rising rocket trail shooting from water horizon up to burst center
+      float rt = bt / 0.14;
+      float tail = fract(aSeed.x * 13.0) * 0.24;
+      float ry = clamp(rt - tail, 0.0, 1.0);
+      fPt = vec2(fCtr.x + (aSeed.z - 0.5) * 0.028, mix(-0.34, fCtr.y, ry));
+      fVel = vec2(0.0, 1.0);
+      fLen = 0.14 * fd * uTan;
+      fWid = 0.036 * fd * uTan;
+      fAlpha = smoothstep(0.0, 0.02, bt) * (1.0 - tail * 3.4) * step(0.72, fract(aSeed.x * 23.0)) * 0.95;
+      sparkCol = mix(fCol, vec3(1.0, 0.97, 0.86), 0.78);
+    } else {
+      // Explosive radial shell expansion with gravity droop & crisp sparkle fade
+      float ep = (bt - 0.14) / 0.86;
+      float invE = 1.0 - ep;
+      float expR = 1.0 - invE * invE * invE;
+      float droop = ep * ep * 0.30;
+      fPt = fCtr + fDir * (fMaxR * shellR * expR) + vec2(0.0, -droop);
+      fVel = normalize(fDir * (1.0 - ep * 0.65) + vec2(0.0, -0.58 * ep) + vec2(0.0001));
+      fLen = mix(0.28, 0.095, ep) * (0.78 + 0.52 * aSeed.z) * fd * uTan;
+      fWid = mix(0.048, 0.028, ep) * (0.8 + 0.45 * aSeed.w) * fd * uTan;
+      float tw = 0.48 + 0.52 * sin(uAmbientTime * 13.0 + aSeed.z * 43.0 + aSeed.x * 29.0);
+      float fade = smoothstep(0.0, 0.04, ep) * smoothstep(1.0, 0.24, ep);
+      fAlpha = fade * (ep > 0.48 ? tw : 1.0) * 0.98;
+      sparkCol = mix(vec3(1.0, 0.98, 0.90), fCol, smoothstep(0.0, 0.24, ep));
+    }
+
+    vec2 fViewXY = (fPt / (fFit * uOver)) * uTan * fd;
+    vec2 fNrm = vec2(-fVel.y, fVel.x);
+    vec3 fVp = vec3(fViewXY + fVel * x * fLen + fNrm * (v * fWid * 0.5), -fd);
+
+    vUv = vec2(uv.x, (floor(aSeed.w * 8.0) + 0.5 + v * 0.495) / 8.0);
+    vCol = sparkCol;
+    vAlpha = fAlpha * uFinale;
+    vGlow = 1.0;
+    vSeed = aSeed.x;
+    vShine = 0.55 * uFinale;
+    gl_Position = vAlpha < 0.02 ? vec4(9.0, 9.0, 9.0, 1.0) : uProj * vec4(fVp, 1.0);
+    return;
+  }
+
   float motion = 1.0 - uReduced;
 
   // Kaigan staggered quintic-smoothstep morph so strokes peel off and land in waves
@@ -217,7 +328,7 @@ void main() {
   pos += motion * k * uTurb * curl * (0.55 + aSeed.z * 0.9);
   tang = normalize(tang + vec3(-pos.y, pos.x, 0.0) * (motion * k * 0.08 * sign(uSpin + 0.0001)));
 
-  // Mild clamped scroll-velocity ripple
+  // Mild clamped scroll-velocity ripple (view-space ambient wave is applied below so dolly wraps seamlessly)
   float velBend = motion * clamp(uVelocity * 0.025, -0.45, 0.45);
   pos.y += sin(pos.x * 0.55 + uTime * 0.22) * velBend;
 
@@ -237,6 +348,16 @@ void main() {
   vp.xy += D * dist * uTan;
   vp.z += dl * dist * 0.35 * (aSeed.w - 0.2);
 
+  // Subtle Kaigan-level breathing wave in view space (mathematically seamless across dolly wrap m=1 -> m=0)
+  float wScale = dist * uTan;
+  float invWs = 1.0 / max(wScale, 0.5);
+  float wnX = vp.x * invWs;
+  float wnY = vp.y * invWs;
+  float waveY = sin(wnX * 1.2 + uAmbientTime * 0.48 + aSeed.x * 0.7)
+              + 0.5 * cos(wnY * 1.1 - uAmbientTime * 0.36);
+  vp.y += waveY * wScale * 0.006;
+  vp.x += sin(wnY * 1.05 + uAmbientTime * 0.32) * wScale * 0.004;
+
   vec3 tv = (uView * vec4(tang, 0.0)).xyz;
   vec2 ax = tv.xy;
   float al = length(ax);
@@ -254,15 +375,23 @@ void main() {
   vp.xy += ax * x * L + pn * (v * W * 0.5 + bd);
 
   // Trailing color lag: carry painting A's pigment partway across the swirl
+  float nearFade = smoothstep(0.45, 2.0, dist);
+  float layerAlpha = aLayer < 0.5 ? 0.58 : (aLayer < 1.5 ? 0.72 : 0.86);
   vCol = mix(a.col, b.col, smoothstep(0.25, 0.8, e));
   vUv = vec2(uv.x, (floor(aSeed.w * 8.0) + 0.5 + v * 0.495) / 8.0);
   vSeed = aSeed.x;
   vGlow = glow;
 
-  float nearFade = smoothstep(0.45, 2.0, dist);
-  float layerAlpha = aLayer < 0.5 ? 0.58 : (aLayer < 1.5 ? 0.72 : 0.86);
-  vAlpha = layerAlpha * nearFade * (0.85 + 0.15 * glow);
+  // Subtle slow shine wave + delicate twinkle on glowing strokes (continuous view-space UV)
+  vec2 shineUv = vec2(wnX / max(uAsp, 0.2), wnY) * 0.5 + 0.5;
+  float waveBand = 0.5 + 0.5 * sin(shineUv.x * 3.2 + shineUv.y * 2.0 - uAmbientTime * 0.42);
+  float w2 = waveBand * waveBand;
+  float sweep = w2 * w2;
+  float twinkle = 0.5 + 0.5 * sin(uAmbientTime * 0.95 + aSeed.x * 6.2831853 + aSeed.z * 3.1);
+  float tw2 = twinkle * twinkle;
+  vShine = sweep * 0.14 + glow * tw2 * 0.24;
 
+  vAlpha = layerAlpha * nearFade * (0.85 + 0.15 * glow);
   gl_Position = (pres < 0.02 || dist < 0.35) ? vec4(9.0, 9.0, 9.0, 1.0) : uProj * vec4(vp, 1.0);
 }
 `;
@@ -277,6 +406,7 @@ varying vec3 vCol;
 varying float vAlpha;
 varying float vGlow;
 varying float vSeed;
+varying float vShine;
 
 void main() {
   vec4 b = texture2D(uBrush, vUv);
@@ -286,6 +416,7 @@ void main() {
 
   vec3 col = vCol * (0.82 + 0.40 * b.b) + (b.r - 0.5) * 0.05;
   col += vCol * vGlow * 0.38;
+  col += (vCol * 0.28 + vec3(0.08)) * vShine;
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), clamp(a, 0.0, 0.92));
 }
 `;

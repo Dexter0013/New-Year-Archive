@@ -329,7 +329,7 @@ export function App() {
       {/* Unified minimal header across small and large screens */}
       <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between border-b border-white/10 bg-[#06080e]/85 px-5 py-3.5 sm:border-b-0 sm:bg-transparent sm:px-8 sm:py-6">
         <span className="pointer-events-auto font-mono text-[11px] uppercase tracking-[0.28em] text-slate-300">
-          Archive Wall
+          Deepraj Archive 2026
         </span>
 
         {entries.length > 0 && (
